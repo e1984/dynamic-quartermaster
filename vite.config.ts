@@ -77,6 +77,6 @@ export default defineConfig({
   // Owlbear Rodeo loads the extension from another origin.
   server: { cors: true },
   preview: { cors: true },
-  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), background: resolve(__dirname, 'background.html'), merchant: resolve(__dirname, 'new-merchant.html') } } },
+  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), background: resolve(__dirname, 'background.html'), merchant: resolve(__dirname, 'new-merchant.html'), guide: resolve(__dirname, 'guide.html') } } },
   test: { include: ['test/**/*.test.ts'] },
 });

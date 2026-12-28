@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GM guide – Dynamic Quartermaster</title>
+  <meta name="description" content="How to set up and run Dynamic Quartermaster shops in Owlbear Rodeo." />
+  <link rel="icon" href="/icon.svg" />
+  <link rel="stylesheet" href="/src/guide.css" />
+</head>
+<body>
+<header>
+  <img src="/assets/stall-front/stall-front-blacksmith.webp" alt="" />
+  <div>
+    <h1>Dynamic Quartermaster: a guide for the GM</h1>
+    <p>Dynamic Quartermaster adds shops to Owlbear Rodeo. You pick a merchant and open the stall. Your players browse, buy, and share one party pack. It’s free, and there’s nothing to download.</p>
+  </div>
+</header>
+<main>
+  <nav aria-label="Contents">
+    <ul>
+      <li><a href="#setup">Set it up (once)</a></li>
+      <li><a href="#first">Run your first shop</a></li>
+      <li><a href="#players">What your players do</a></li>
+      <li><a href="#cards">Item cards</a></li>
+      <li><a href="#extras">Extras to try later</a></li>
+      <li><a href="#art">New merchants and artwork</a></li>
+      <li><a href="#handoff">Who looks after what</a></li>
+      <li><a href="#rehearsal">Try it before game night</a></li>
+      <li><a href="#help">If something goes wrong</a></li>
+      <li><a href="#built">Everything it can do</a></li>
+    </ul>
+  </nav>
+
+  <h2 id="setup">Set it up (once)</h2>
+  <p>Only the GM does this. It takes about five minutes.</p>
+  <ol>
+    <li>Copy this link:
+      <span class="link">https://e1984.github.io/dynamic-quartermaster/manifest.json</span>
+      It isn’t a page to read. Owlbear uses it to find the shop.</li>
+    <li>Sign in to Owlbear Rodeo and open <a href="https://www.owlbear.app/profile">your profile</a>.</li>
+    <li>Click <b class="ui">Add Extension</b>, paste the link and confirm.</li>
+    <li>Turn it on for your room. For a new room, select Dynamic Quartermaster while creating it. For a room you already have, click <b class="ui">Edit</b> on the room in your profile and select it there.</li>
+    <li>Open the room. The Quartermaster icon is in the top left. Click it to open the shop panel.</li>
+  </ol>
+  <p>Your players don’t install anything. They join with your room link as usual and get the same icon.</p>
+  <div class="must"><p><b>Keep the room open while people shop.</b> Your browser is what processes each purchase. If you leave the room, players can look but can’t buy.</p></div>
+
+  <h2 id="first">Run your first shop</h2>
+  <div class="side">
+    <ol>
+      <li>Click the Quartermaster icon.</li>
+      <li>Choose your rules, <b class="ui">2014</b> or <b class="ui">2024</b>. Do this first, because changing it later restocks the shelves.</li>
+      <li>Pick a merchant, such as <b class="ui">Blacksmith</b>. The shelves fill with items from the free D&amp;D rules (the SRD) at their usual prices.</li>
+      <li>Look it over. Players see a closed stall until you open it. You can rename the shop in the box beside <b class="ui">Open shop</b>.</li>
+      <li>Click <b class="ui">Open shop</b>. Your players can now buy.</li>
+      <li>Click <b class="ui">Close shop</b> when they’re done.</li>
+    </ol>
+    <figure><img src="/guide/gm.webp" width="840" height="1280" alt="The GM’s panel, with merchant buttons, the shop name and the Open shop button" /><figcaption>What you see. Players never see these controls.</figcaption></figure>
+  </div>
+  <p>Only one shop is open at a time. Choosing another merchant starts it closed, so you can prepare it first.</p>
+  <div class="must"><p><b>The shop doesn’t take gold from character sheets.</b> It records who bought what and for how much. Players subtract the gold themselves.</p></div>
+
+  <h3>Change a price or limit the stock</h3>
+  <p>Click an item’s name. Under “Only you can see this”, set its stock and its price. An item marked “Ask the GM” has no official price, so give it one before anyone can buy it.</p>
+  <h3>Haggle</h3>
+  <p>Drag the <b class="ui">Haggle</b> slider to change every price at once, from half price up to double. Players see the new prices right away.</p>
+  <h3>Keep or remove an item</h3>
+  <p>The pin beside an item keeps it on the shelf when you restock or switch merchants. The X removes it.</p>
+
+  <h2 id="players">What your players do</h2>
+  <div class="side">
+    <div>
+      <ol>
+        <li>Click the Quartermaster icon in the top left.</li>
+        <li>Search or scroll. Clicking an item’s name shows its full rules.</li>
+        <li>Click <b class="ui">Purchase</b>.</li>
+      </ol>
+      <p>The item goes into the <b class="ui">Party’s pack</b> tab, which everyone shares. It shows who bought each item, what they paid, and the total weight.</p>
+      <p>Only you can remove things from the pack. Anyone can save a copy with <b class="ui">Export CSV</b>, which opens in Excel or Google Sheets.</p>
+    </div>
+    <figure><img src="/guide/player.webp" width="840" height="1280" alt="A player’s panel, with items, prices and Purchase buttons" /><figcaption>What players see when the shop is open.</figcaption></figure>
+  </div>
+
+  <h2 id="cards">Item cards</h2>
+  <div class="side">
+    <div>
+      <p>An item card is a handout for the map. It has the item’s name, what it does, and a made-up quote from an adventurer who once owned it.</p>
+      <ol>
+        <li>In <b class="ui">Party’s pack</b>, click <b class="ui">Drop Item Card</b> beside an item.</li>
+        <li>The card appears in the middle of your view. <b>Only you can see it.</b></li>
+        <li>Click <b class="ui">Show everyone</b> to share it, or <b class="ui">Put away</b> to remove it.</li>
+      </ol>
+      <p>Players can do this too. To let them use <b class="ui">Show everyone</b>, open Owlbear’s <a href="https://docs.owlbear.rodeo/docs/permissions/">Player Permissions</a> and allow them to create notes and text.</p>
+      <p>A shared card is a normal map item. Move it, resize it or delete it like any other. A private card disappears if you reload the page.</p>
+    </div>
+    <figure><img src="/guide/pack.webp" width="840" height="930" alt="The party’s pack, with Show everyone and Put away buttons under an item" /><figcaption>The two buttons appear under the item while your private card is out.</figcaption></figure>
+  </div>
+
+  <h2 id="extras">Extras to try later</h2>
+  <p>You can run a good shop without any of these.</p>
+  <h3>Put the stall on your map</h3>
+  <p>Open a scene, then click <b class="ui">Place stall on map</b>. It stays hidden from players until that shop opens. Players can select the stall and choose <b class="ui">Browse shop</b> from its menu.</p>
+  <div class="side">
+    <div>
+      <h3>Change how it looks</h3>
+      <p>Click <b class="ui">Customize look</b>. Swap the stall, the merchant’s face, the map stall, the closed stall and the item card design. You can borrow stalls and faces from other merchants. Pictures tagged “Animated” move.</p>
+      <h3>Sell magic items</h3>
+      <p>Arcane Oddities stocks random magic items. The Blacksmith can too: tick <b class="ui">Stock magic arms</b>. Click <b class="ui">Reroll magic items</b> for a new selection.</p>
+      <h3>Load your own price list</h3>
+      <ol>
+        <li>Choose a merchant, then click <b class="ui">Download template</b>.</li>
+        <li>Edit the prices and stock in Excel or Google Sheets. Save it as a CSV file.</li>
+        <li>Click <b class="ui">Import file</b> and pick it.</li>
+      </ol>
+      <p>It changes items the shop already knows. It can’t add homebrew items.</p>
+    </div>
+    <figure><img src="/guide/look.webp" width="840" height="1270" alt="The Customize look window, showing merchant faces to choose from" /><figcaption>Customize look. Click a picture to use it.</figcaption></figure>
+  </div>
+  <h3>AI quotes</h3>
+  <p>Cards already come with written quotes. If you’d like brand-new ones, Claude can write them, but this <b>costs money</b>. You need your own Anthropic API key, and each quote is billed to your account. Paste the key under <b class="ui">AI quotes</b>. It stays in your browser, and players can’t see it. Never send your key to anyone.</p>
+
+  <h2 id="art">New merchants and artwork</h2>
+  <p>Anyone can prepare a new merchant. Only the owner of the project on GitHub can publish it.</p>
+  <ol>
+    <li>Open <a href="new-merchant.html">Add a merchant</a>. Give the shop a name, choose what it sells, and add pictures. PNG, JPEG, WebP and animated GIF files all work.</li>
+    <li>Click <b class="ui">Save merchant file</b>.</li>
+    <li>Email that file to the friend who sent you this guide. They upload it to GitHub.</li>
+    <li>About two minutes after the upload, reload your room. The merchant is there.</li>
+  </ol>
+  <p>Published merchants and pictures can be seen by everyone who uses the extension, so only send art you’re happy to share.</p>
+  <p>For the owner: a zip of extra pictures for the built-in merchants goes in the <a href="https://github.com/e1984/dynamic-quartermaster/tree/main/art">art folder on GitHub</a>, which lists the file names to use.</p>
+
+  <h2 id="handoff">Who looks after what</h2>
+  <div class="table"><table>
+    <thead><tr><th scope="col">What</th><th scope="col">Who</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">The Owlbear room, maps and player permissions</th><td>The GM</td></tr>
+      <tr><th scope="row">Merchants, prices, stock, opening and closing</th><td>The GM</td></tr>
+      <tr><th scope="row">Buying things and dropping cards</th><td>Players</td></tr>
+      <tr><th scope="row">Publishing new art and merchants, fixes and updates</th><td>The project’s owner on GitHub</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>The GM doesn’t need a GitHub account.</b> The install link is all you need.</li>
+    <li><b>Each room starts fresh.</b> A shop or pack from someone else’s test room doesn’t come with it.</li>
+    <li><b>Updates arrive by themselves.</b> Reload the room to get the newest version.</li>
+    <li><b>Price lists and AI keys stay in one browser.</b> If you change computers, import your price list again.</li>
+    <li><b>For the owner:</b> don’t delete or rename the GitHub project. Every room that uses the shop depends on it.</li>
+  </ul>
+
+  <h2 id="rehearsal">Try it before game night</h2>
+  <p>Do this once with one player connected. Private item cards are new and haven’t been tried in a real Owlbear room yet, so check steps 3 and 4 carefully.</p>
+  <ol>
+    <li>Open a scene. Choose Stables &amp; Tack and open the shop.</li>
+    <li>Ask your player to buy something. It should show up in the pack for both of you.</li>
+    <li>Drop an item card. Ask your player if they see it. They shouldn’t.</li>
+    <li>Click <b class="ui">Show everyone</b>. Now they should.</li>
+    <li>Ask your player to drop a card and share it. This checks their permissions.</li>
+    <li>Place the stall on the map, then close and reopen the shop. For your player, it should vanish and come back.</li>
+    <li>Click <b class="ui">Clear pack</b> so the game starts empty.</li>
+  </ol>
+
+  <h2 id="help">If something goes wrong</h2>
+  <div class="table"><table>
+    <thead><tr><th scope="col">What you see</th><th scope="col">What to do</th></tr></thead>
+    <tbody>
+      <tr><td>No Quartermaster icon</td><td>Check that it’s turned on for this room in your profile, then reload the room.</td></tr>
+      <tr><td>“No answer from the GM”</td><td>The GM needs the room open. If it is, the GM should reload it.</td></tr>
+      <tr><td>“The GM needs to open a scene first”</td><td>Open a scene. Cards and stalls need a map to sit on.</td></tr>
+      <tr><td>“The GM hasn’t given players permission to add notes”</td><td>Open Player Permissions in Owlbear and allow players to create notes and text.</td></tr>
+      <tr><td>“The price just changed”</td><td>You moved the Haggle slider while they were buying. They can click Purchase again.</td></tr>
+      <tr><td>“Details didn’t load”</td><td>Click <b class="ui">Try again</b>. Item details come from a free website that is sometimes slow.</td></tr>
+      <tr><td>“The room’s storage is full”</td><td>In the pack, click <b class="ui">Export CSV</b> to keep a copy, then <b class="ui">Clear pack</b>.</td></tr>
+      <tr><td>Something looks out of date</td><td>Reload the room. If that doesn’t help, clear your browser’s cache.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Still stuck? Send the friend who gave you this guide a screenshot and what you clicked just before.</p>
+
+  <h2 id="built">Everything it can do</h2>
+  <ul>
+    <li>Five merchants: Blacksmith, Apothecary, General Store, Stables &amp; Tack and Arcane Oddities</li>
+    <li>2014 and 2024 rules, live haggling, limited stock, and price lists from a spreadsheet</li>
+    <li>A shared party pack that you can export</li>
+    <li>Item cards with short descriptions and quotes from past owners, private until you share them</li>
+    <li>Optional quotes written by AI</li>
+    <li>Swappable stalls, faces and card designs, and map stalls that appear when the shop opens</li>
+    <li>Animated artwork, starting with the Stables and Apothecary merchants</li>
+    <li>A page for making your own merchants, and a folder for adding pictures in bulk</li>
+    <li>Safeguards: players can’t use GM controls, and only people the owner approves can change the project</li>
+  </ul>
+
+  <footer>Includes material from the System Reference Documents 5.1 and 5.2 by Wizards of the Coast LLC, licensed under <a href="https://creativecommons.org/licenses/by/4.0/legalcode">CC BY 4.0</a>. Not made or endorsed by Owlbear Rodeo.</footer>
+</main>
+</body>
+</html>

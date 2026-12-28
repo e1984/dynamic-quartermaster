@@ -2,6 +2,8 @@
 
 One-click town shops for [Owlbear Rodeo](https://www.owlbear.rodeo). The GM picks a merchant, haggles the prices and opens the stall; players browse, buy and share one party pack.
 
+**New here?** Read the [GM guide](https://e1984.github.io/dynamic-quartermaster/guide.html): setup, running a shop, and fixing problems.
+
 ## Run it
 
 ```bash
