@@ -156,6 +156,10 @@ try {
     await btn(gm, 'Item card version 3').click();
     await btn(gm, 'Close').click();
     await until('card choice', async () => (await shop()).look.card === '-b');
+    // A player's next card uses the GM's choice, and cards already on the map stay as they were
+    await btn(p1, 'Drop item card for Longsword').click();
+    await until('new card uses the choice', () => room(() => window.room.items.some((i) => i.image?.url.endsWith('card/item-card-b.webp'))));
+    assert.ok(await room(() => window.room.items.some((i) => i.image?.url.endsWith('card/item-card.webp'))));
     step('looks mix and match across merchants, live for players and on the map');
   }
 
