@@ -98,10 +98,11 @@ async function findTitle(name: string): Promise<string | null> {
   return found?.ok && found.headers.get('content-type')?.startsWith('image/') ? url : null;
 }
 
-export async function dropItemCard(item: SrdItem, cardUrl: string | null) {
+/** `quote` replaces the written one, such as with one from the AI. */
+export async function dropItemCard(item: SrdItem, cardUrl: string | null, quote = randomQuote(item)) {
   if (!(await OBR.scene.isReady())) throw new Error('The GM needs to open a scene first.');
   const [notes, text] = await Promise.all([OBR.player.hasPermission('NOTE_CREATE'), OBR.player.hasPermission('TEXT_CREATE')]);
   if (!notes) throw new Error("The GM hasn't given players permission to add notes.");
   const [position, dpi, titleUrl] = await Promise.all([viewCenter(), OBR.scene.grid.getDpi(), findTitle(item.name)]);
-  await OBR.scene.items.addItems(buildItemCard(item, cardUrl, { position, dpi, titleUrl, quote: randomQuote(item), textLayer: text ? 'TEXT' : 'NOTE' }));
+  await OBR.scene.items.addItems(buildItemCard(item, cardUrl, { position, dpi, titleUrl, quote, textLayer: text ? 'TEXT' : 'NOTE' }));
 }

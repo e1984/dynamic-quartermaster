@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { notifyError, send } from '../obr/commands';
+import { AiQuotesSection } from './AiQuotesSection';
 import { LookModal } from './LookModal';
 import { PriceListSection } from './PriceListSection';
 import { placeStall } from '../obr/stall';
@@ -58,6 +59,7 @@ export function ShopControls() {
       </button>
       </div>
       <PriceListSection />
+      <AiQuotesSection />
       {styling && <LookModal preset={shop.preset!} onClose={() => setStyling(false)} />}
     </section>
   );

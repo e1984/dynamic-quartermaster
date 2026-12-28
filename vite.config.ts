@@ -14,6 +14,18 @@ const listArt = () => existsSync(assets)
   ? readdirSync(assets, { recursive: true }).map(String).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.webp') && !/^(thumb|title)\//.test(f))
   : [];
 
+/** Pages run only their own scripts and talk only to these places, so injected code couldn't run or send a saved key elsewhere. */
+const POLICY = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  "img-src 'self' data: blob:",
+  "connect-src 'self' https://www.dnd5eapi.co https://api.anthropic.com https://api.github.com https://raw.githubusercontent.com",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
+
 let outDir = 'dist';
 
 // Unpacks merchants/*.json into public/ before the artwork is listed
@@ -25,6 +37,11 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    {
+      name: 'content-security-policy',
+      apply: 'build',
+      transformIndexHtml: { order: 'post', handler: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: POLICY }, injectTo: 'head-prepend' }] },
+    },
     {
       name: 'manifest-base-path',
       apply: 'build',

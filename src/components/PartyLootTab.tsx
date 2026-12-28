@@ -1,17 +1,37 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { Sparkles, X } from 'lucide-react';
+import { aiSettings, writeQuote } from '../ai/quoteWriter';
 import { chosenUrl } from '../art';
 import { nameFromKey } from '../api/keys';
 import { download } from '../download';
 import { notifyError, send } from '../obr/commands';
 import { dropItemCard } from '../obr/itemCardBuilder';
 import { useStore } from '../obr/useObrSync';
+import type { SrdItem } from '../types/quartermaster';
 import { formatCp } from '../pricing';
 import { toCsv, toRecords } from '../lootExport';
 
 export function PartyLootTab({ onOpen }: { onOpen: (key: string) => void }) {
   const { shop, loot, items, isGM } = useStore();
   const [confirming, setConfirming] = useState(false);
+  const [writing, setWriting] = useState<string | null>(null);
+  const ai = isGM ? aiSettings() : null;
+  const cardUrl = () => chosenUrl(shop, 'card', 'blacksmith');
+
+  async function dropAiCard(id: string, item: SrdItem) {
+    setWriting(id);
+    try {
+      const quote = await writeQuote(item, ai!).catch((e: Error) => {
+        notifyError(new Error(`${e.message} The card has a ready-made quote instead.`));
+        return undefined;
+      });
+      await dropItemCard(item, cardUrl(), quote);
+    } catch (e) {
+      notifyError(e);
+    } finally {
+      setWriting(null);
+    }
+  }
   if (!loot.length) return <p className="py-8 text-center text-pewter">The party's pack is empty. Purchases show up here for everyone.</p>;
 
   const spent = loot.reduce((n, e) => n + e.paidCp * e.count, 0);
@@ -28,12 +48,17 @@ export function PartyLootTab({ onOpen }: { onOpen: (key: string) => void }) {
           const item = items[e.key];
           const name = item?.name ?? nameFromKey(e.key);
           return (
-            <li key={e.id} className="flex items-center gap-2 rounded-lg bg-walnut py-2 pl-3 pr-2">
-              <button className="min-w-0 flex-1 text-left" onClick={() => onOpen(e.key)} aria-label={`Details for ${name}`}>
+            <li key={e.id} className="flex flex-wrap items-center justify-end gap-2 rounded-lg bg-walnut py-2 pl-3 pr-2">
+              <button className="min-w-32 flex-1 text-left" onClick={() => onOpen(e.key)} aria-label={`Details for ${name}`}>
                 <span className="block truncate font-medium hover:text-brass">{name}{e.count > 1 && <span className="price text-pewter"> ×{e.count}</span>}</span>
                 <span className="block truncate text-xs text-pewter">{e.purchasedBy} paid {formatCp(e.paidCp)}{e.count > 1 && ' each'}</span>
               </button>
-              <button className="btn btn-plain !py-1" disabled={!item} aria-label={`Drop item card for ${name}`} onClick={() => dropItemCard(item, chosenUrl(shop, 'card', 'blacksmith')).catch(notifyError)}>Drop Item Card</button>
+              <button className="btn btn-plain !py-1" disabled={!item} aria-label={`Drop item card for ${name}`} onClick={() => dropItemCard(item, cardUrl()).catch(notifyError)}>Drop Item Card</button>
+              {ai && (
+                <button className="btn btn-plain !px-2 !py-1" disabled={!item || writing !== null} aria-label={`Drop item card for ${name} with an AI quote`} onClick={() => void dropAiCard(e.id, item)}>
+                  <Sparkles size={14} /> {writing === e.id ? 'Writing…' : 'AI quote'}
+                </button>
+              )}
               {isGM && <button className="btn-icon" aria-label={`Remove ${name} from the pack`} title="Remove from the pack" onClick={() => send({ type: 'loot-remove', id: e.id }).catch(notifyError)}><X size={16} /></button>}
             </li>
           );

@@ -66,6 +66,18 @@ Open **Add a merchant** next to the merchant buttons, or go to <https://e1984.gi
 - **Long descriptions:** anything over 100 words uses the short version in `src/data/summaries.ts`. The shop's item details keep the full rules.
 - **Quotes** come from `src/data/quotes.ts`, picked at random from the lines that suit the item. One line is `quote|name|race and trade|age`.
 
+## AI quotes
+
+A GM can paste their own Anthropic API key under **AI quotes** in the shop controls. The party's pack then gets an **AI quote** button, which drops a card with a newly written quote (`src/ai/quoteWriter.ts`). The key is kept in that browser and sent only to Anthropic, never to the room. If the AI fails, the card uses a written quote. `node test/ai.mjs` tests this.
+
+## Security
+
+- Only people with write access can change this repository. Others can only suggest changes.
+- Keep `main` protected with a ruleset that blocks deletions and force pushes. Don't require pull requests: the "Add a merchant" page saves straight to `main`.
+- The publishing workflow pins its actions to exact commits, and the job that builds has no right to publish.
+- Published pages have a content security policy (in `vite.config.ts`). To call a new site, add it there.
+- Never commit a key. Merchant files are checked before use, and bad ones are skipped.
+
 ## How it works
 
 - **Room data:** Owlbear allows 16 kB per room across all extensions, so the room holds only item keys, stock, price changes and the pack. Each browser loads item details from dnd5eapi.co and caches them for 30 days.
