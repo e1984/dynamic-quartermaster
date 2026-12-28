@@ -35,7 +35,7 @@ export function layoutCard(item: SrdItem): CardText {
   const facts = item.stats.filter(([label]) => label !== 'Contents').map(([label, value]) => `${label}: ${value}`);
   // Tables don't survive as running text
   const about = item.description.join('\n').split('\n').filter((l) => !/\|/.test(l) && !/\(table\)\W*$/i.test(l))
-    .join(' ').replace(/[*_#]+|[-─—=+]{4,}/g, '').replace(/\s+/g, ' ').trim();
+    .join(' ').replace(/[*_#]+|[-─—=+]{4,}/g, '').replace(/(?<=[.:])\d*d\d+[A-Z].*$/, '').replace(/\s+/g, ' ').trim();
   const lines = facts.length || about ? facts : [item.summary].filter(Boolean);
   if (item.weight && !item.stats.some(([label]) => label === 'Weight')) lines.push(`Weight: ${item.weight} lb`);
   const top = lines.join('\n');
