@@ -112,13 +112,32 @@ try {
   step('search, category filter and item details');
 
   await p1.getByRole('tab', { name: /pack/ }).click();
+  // Private first: nobody else's map changes until it is shared
+  const mine = () => room(() => (window.room.local.Pip ?? []).length);
   await btn(p1, 'Drop item card for Longsword').click();
+  await until('private card', async () => (await mine()) === 4);
+  await p1.getByText('Only you can see this card.').waitFor();
+  await shot('private-card', 'p1-pop');
+  assert.ok(await room(() => window.room.items.every((i) => !/Longsword/.test(i.name)) && Object.keys(window.room.local).every((n) => n === 'Pip' || !window.room.local[n].length)));
+  await btn(p1, 'Drop item card for Longsword').click();
+  await page.waitForTimeout(400);
+  assert.equal(await mine(), 4);
+  await btn(p1, 'Put away the card for Longsword').click();
+  await until('put away', async () => (await mine()) === 0);
+  await room(() => { window.room.permissions = []; });
+  await btn(p1, 'Drop item card for Longsword').click();
+  await btn(p1, 'Show everyone the card for Longsword').click();
+  await toast('Pip', 'permission to add notes');
+  assert.equal(await mine(), 4);
+  await room(() => { window.room.permissions = ['NOTE_CREATE', 'TEXT_CREATE']; });
+  await btn(p1, 'Show everyone the card for Longsword').click();
+  await until('no longer private', async () => (await mine()) === 0);
   await until('card', () => room(() => window.room.items.some((i) => i.type === 'TEXT' ? /1d8/.test(i.text.plainText) && window.room.items.some((c) => c.id === i.attachedTo) : i.type === 'LABEL' && i.text.plainText.includes('Longsword'))));
   await shot('pack', 'p1-pop');
   const [dl] = await Promise.all([page.waitForEvent('download'), btn(p1, 'Export CSV').click()]);
   assert.match(readFileSync(await dl.path(), 'utf8'), /Longsword,1,13\.5,3,/);
   assert.equal(await btn(p1, 'Clear pack').count(), 0);
-  step('item card drops on the scene; CSV exports; players cannot clear the pack');
+  step('item card drops privately, then is shown to everyone; CSV exports; players cannot clear the pack');
 
   await room(() => window.clickMenu('Pip'));
   await until('popover opens', () => room(() => window.room.opened.includes('Pip')));
@@ -158,6 +177,7 @@ try {
     await until('card choice', async () => (await shop()).look.card === '-b');
     // A player's next card uses the GM's choice, and cards already on the map stay as they were
     await btn(p1, 'Drop item card for Longsword').click();
+    await btn(p1, 'Show everyone the card for Longsword').click();
     await until('new card uses the choice', () => room(() => window.room.items.some((i) => i.image?.url.endsWith('card/item-card-b.webp'))));
     assert.ok(await room(() => window.room.items.some((i) => i.image?.url.endsWith('card/item-card.webp'))));
     step('looks mix and match across merchants, live for players and on the map');

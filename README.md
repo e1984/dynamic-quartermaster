@@ -66,6 +66,8 @@ Upload a zip of pictures to [`art/`](art/README.md). The build unpacks it (`scri
 
 ## Item cards
 
+A dropped card is a local item that only the person who dropped it can see. **Show everyone** turns it into an ordinary item on the map. A private card is gone after a reload.
+
 - **Names** are pictures, because Owlbear can't be relied on to draw a script font. `npm run titles` remakes them; it needs Playwright.
 - **Long descriptions:** anything over 100 words uses the short version in `src/data/summaries.ts`. The shop's item details keep the full rules.
 - **Quotes** come from `src/data/quotes.ts`, picked at random from the lines that suit the item. One line is `quote|name|race and trade|age`.

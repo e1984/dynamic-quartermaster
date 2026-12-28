@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { aiSettings, writeQuote } from '../ai/quoteWriter';
 import { chosenUrl } from '../art';
 import { nameFromKey } from '../api/keys';
 import { download } from '../download';
 import { notifyError, send } from '../obr/commands';
-import { dropItemCard } from '../obr/itemCardBuilder';
+import { dropItemCard, putCardAway, shareCard, watchPrivateCards } from '../obr/itemCardBuilder';
 import { useStore } from '../obr/useObrSync';
 import type { SrdItem } from '../types/quartermaster';
 import { formatCp } from '../pricing';
@@ -15,6 +15,10 @@ export function PartyLootTab({ onOpen }: { onOpen: (key: string) => void }) {
   const { shop, loot, items, isGM } = useStore();
   const [confirming, setConfirming] = useState(false);
   const [writing, setWriting] = useState<string | null>(null);
+  const [out, setOut] = useState<string[]>([]);
+  useEffect(() => watchPrivateCards(setOut), []);
+  // Cards whose entry has left the pack would have no buttons to clear them
+  useEffect(() => out.filter((id) => !loot.some((e) => e.id === id)).forEach((id) => void putCardAway(id).catch(() => {})), [out, loot]);
   const ai = isGM ? aiSettings() : null;
   const cardUrl = () => chosenUrl(shop, 'card', 'blacksmith');
 
@@ -25,7 +29,7 @@ export function PartyLootTab({ onOpen }: { onOpen: (key: string) => void }) {
         notifyError(new Error(`${e.message} The card has a ready-made quote instead.`));
         return undefined;
       });
-      await dropItemCard(item, cardUrl(), quote);
+      await dropItemCard(id, item, cardUrl(), quote);
     } catch (e) {
       notifyError(e);
     } finally {
@@ -53,13 +57,20 @@ export function PartyLootTab({ onOpen }: { onOpen: (key: string) => void }) {
                 <span className="block truncate font-medium hover:text-brass">{name}{e.count > 1 && <span className="price text-pewter"> ×{e.count}</span>}</span>
                 <span className="block truncate text-xs text-pewter">{e.purchasedBy} paid {formatCp(e.paidCp)}{e.count > 1 && ' each'}</span>
               </button>
-              <button className="btn btn-plain !py-1" disabled={!item} aria-label={`Drop item card for ${name}`} onClick={() => dropItemCard(item, cardUrl()).catch(notifyError)}>{ai ? 'Drop card' : 'Drop Item Card'}</button>
+              <button className="btn btn-plain !py-1" disabled={!item} aria-label={`Drop item card for ${name}`} onClick={() => dropItemCard(e.id, item, cardUrl()).catch(notifyError)}>{ai ? 'Drop card' : 'Drop Item Card'}</button>
               {ai && (
                 <button className="btn btn-plain !px-2 !py-1" disabled={!item || writing !== null} aria-label={`Drop item card for ${name} with an AI quote`} onClick={() => void dropAiCard(e.id, item)}>
                   <Sparkles size={14} /> {writing === e.id ? 'Writing…' : 'AI quote'}
                 </button>
               )}
               {isGM && <button className="btn-icon" aria-label={`Remove ${name} from the pack`} title="Remove from the pack" onClick={() => send({ type: 'loot-remove', id: e.id }).catch(notifyError)}><X size={16} /></button>}
+              {out.includes(e.id) && (
+                <div className="flex w-full items-center gap-2 border-t border-cream/10 pr-1 pt-2">
+                  <span className="min-w-0 flex-1 text-xs text-pewter">Only you can see this card.</span>
+                  <button className="btn btn-brass !py-1" aria-label={`Show everyone the card for ${name}`} onClick={() => shareCard(e.id).catch(notifyError)}>Show everyone</button>
+                  <button className="btn btn-plain !py-1" aria-label={`Put away the card for ${name}`} onClick={() => putCardAway(e.id).catch(notifyError)}>Put away</button>
+                </div>
+              )}
             </li>
           );
         })}

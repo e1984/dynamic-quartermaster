@@ -5,6 +5,7 @@ export const NAMESPACE = 'io.github.e1984.quartermaster';
 export const SHOP_KEY = `${NAMESPACE}/state`;
 export const LOOT_KEY = `${NAMESPACE}/loot`;
 export const STALL_KEY = `${NAMESPACE}/stall`;
+export const CARD_KEY = `${NAMESPACE}/card`;
 export const CHANNEL = { command: `${NAMESPACE}/command`, reply: `${NAMESPACE}/reply`, purchase: `${NAMESPACE}/purchase` };
 
 /** Owlbear allows 16 kB of room metadata across every extension; stay a little under. */

@@ -53,8 +53,11 @@ try {
 
   for (const f of [gm, p1]) await f.getByRole('tab', { name: /pack/ }).click();
   const ai = btn(gm, 'Drop item card for Longsword with an AI quote');
-  const quotes = () => page.evaluate(() => window.room.items.filter((i) => i.type === 'TEXT' && i.text.plainText.includes('aged')).map((i) => i.text.plainText));
-  const drops = async (n) => { for (let i = 0; (await quotes()).length < n; i++) { if (i > 100) throw new Error('no card'); await page.waitForTimeout(100); } return (await quotes())[n - 1]; };
+  const quotes = () => page.evaluate(() => (window.room.local.Greta ?? []).filter((i) => i.type === 'TEXT' && i.text.plainText.includes('aged')).map((i) => i.text.plainText));
+  // Each drop replaces the private card before it
+  const seen = new Set();
+  const dropped = async () => { for (const i of await page.evaluate(() => (window.room.local.Greta ?? []).filter((x) => !x.attachedTo).map((x) => x.id))) seen.add(i); return (await quotes()).length ? seen.size : 0; };
+  const drops = async (n) => { for (let i = 0; (await dropped()) < n; i++) { if (i > 100) throw new Error('no card'); await page.waitForTimeout(100); } return (await quotes())[0]; };
   await ai.click();
   assert.match(await drops(1), /^“It sang once, at Harrow Bridge, and I have been”\n— Bree Ashdown, [a-z-]+ retired drummer, aged \d+$/);
   const { body, headers } = sent[0];
