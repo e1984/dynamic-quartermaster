@@ -1,6 +1,6 @@
 import OBR, { buildImage, buildLabel, buildText, type Item } from '@owlbear-rodeo/sdk';
 import type { SrdItem } from '../types/quartermaster';
-import { CARD, layoutCard, LINE_HEIGHT, TEXT_AREA } from './cardText';
+import { CARD, CARD_FONT, CARD_WEIGHT, layoutCard, LINE_HEIGHT, TEXT_AREA, TITLE_GAP } from './cardText';
 import { viewCenter } from './stall';
 
 interface Place { position: { x: number; y: number }; /** Size of a map square in scene units */ dpi: number; textLayer: 'TEXT' | 'NOTE' }
@@ -33,7 +33,7 @@ export function buildItemCard(item: SrdItem, cardUrl: string | null, { position,
     .build();
 
   // Text inside an image item came out blank in Owlbear. Separate plain text with a fixed box, attached to the card, draws reliably.
-  const write = (part: { text: string; size: number; height: number }, top: number, weight: number, color: string, z: number) =>
+  const write = (part: { text: string; size: number; height: number }, top: number, color: string, z: number) =>
     buildText()
       .name(`${item.name} text`)
       .position({ x: position.x + TEXT_AREA.left * dpi, y: position.y + top * dpi })
@@ -43,9 +43,9 @@ export function buildItemCard(item: SrdItem, cardUrl: string | null, { position,
       .textType('PLAIN')
       .textAlign('CENTER')
       .textAlignVertical('TOP')
-      .fontFamily('Roboto')
+      .fontFamily(CARD_FONT)
       .fontSize(part.size * dpi)
-      .fontWeight(weight)
+      .fontWeight(CARD_WEIGHT)
       .lineHeight(LINE_HEIGHT)
       .padding(0)
       .fillColor(color)
@@ -59,8 +59,8 @@ export function buildItemCard(item: SrdItem, cardUrl: string | null, { position,
       .build();
   return [
     card,
-    write(title, TEXT_AREA.top, 700, '#5A2A1E', 1),
-    write(body, TEXT_AREA.top + title.height + 0.08, 400, '#2B231D', 2),
+    write(title, TEXT_AREA.top, '#5A2A1E', 1),
+    write(body, TEXT_AREA.top + title.height + TITLE_GAP, '#2B231D', 2),
   ];
 }
 

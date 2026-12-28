@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalize } from '../src/api/normalize';
 import { toCsv, toRecords } from '../src/lootExport';
 import { changesFor, parsePriceList } from '../src/priceList';
-import { layoutCard, TEXT_AREA } from '../src/obr/cardText';
+import { layoutCard, LINE_HEIGHT, TEXT_AREA } from '../src/obr/cardText';
 import { applyModifier, formatCp, rarityToCp } from '../src/pricing';
 import { applyCommand, EMPTY_SHOP, packShop, readShop, SHOP_KEY, type RoomData } from '../src/state';
 import type { StockEntry } from '../src/types/quartermaster';
@@ -121,6 +121,8 @@ describe('item cards', () => {
     expect(card.title.text).toBe('Longsword');
     expect(card.body.text).toMatch(/1d8/);
     expect(card.body.text.match(/3 lb/g)).toHaveLength(1);
+    const bag = layoutCard({ ...sword, name: 'Bag of Holding' }).title;
+    expect(bag.height).toBeCloseTo(bag.size * LINE_HEIGHT); // One line, so no gap is left under it
     const long = layoutCard({ ...sword, description: ['word '.repeat(2000)] });
     expect(long.body.text).toMatch(/1d8[^]*word…$/);
     expect(long.title.height + long.body.height).toBeLessThan(TEXT_AREA.height);
