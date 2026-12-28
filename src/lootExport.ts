@@ -18,7 +18,9 @@ function cell(value: string | number | null): string {
   return /[",\n\r]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
+export const toRows = (rows: (string | number | null)[][]) => rows.map((row) => row.map(cell).join(',')).join('\r\n');
+
 export function toCsv(records: ReturnType<typeof toRecords>): string {
   const header = ['Item', 'Quantity', 'Price each (gp)', 'Weight each (lb)', 'Purchased by', 'Purchased at'];
-  return [header, ...records.map((r) => Object.values(r))].map((row) => row.map(cell).join(',')).join('\r\n');
+  return toRows([header, ...records.map((r) => Object.values(r))]);
 }

@@ -53,7 +53,7 @@ async function handle({ id, command }: CommandMessage, connectionId: string) {
       const notice: PurchaseNotice = { connectionId, buyer: sender.name, item: itemName };
       await OBR.broadcast.sendMessage(CHANNEL.purchase, notice, { destination: 'ALL' });
     }
-    if (after.shop.isOpen !== before.shop.isOpen || after.shop.preset !== before.shop.preset) await syncStalls(after.shop);
+    if (after.shop.isOpen !== before.shop.isOpen || after.shop.preset !== before.shop.preset || command.type === 'look') await syncStalls(after.shop);
   } catch (e) {
     if (!(e instanceof ShopError)) console.error('[Quartermaster]', e);
     await reply(e instanceof ShopError ? e.message : 'The shop could not save that. Try again.');

@@ -25,15 +25,31 @@ Stalls on maps load their picture from this address, so renaming the repository 
 
 To host it elsewhere, run `npm run build` and upload `dist` to any HTTPS static host that allows cross-origin requests. Set `BASE_PATH` (for example `/shop/`) if it sits under a sub-path.
 
-## Add the artwork
+## Your own prices
 
-`docs/artist-asset-list.md` is the brief. When a package arrives, unzip it and run:
+The GM can import a CSV or text file under "Your own prices". Use **Download template** to get the current stall as a spreadsheet, edit it, and import it again.
+
+```text
+Name,Price (gp),Stock
+Longsword,20,3
+"Horse, riding","1,500 gp",unlimited
+```
+
+- Columns can be in any order when there is a header row. Without one they are name, price, stock.
+- A price without a coin is gold. A blank cell leaves that value alone.
+- Lines such as `Longsword: 20 gp` work too.
+- Names must match an SRD item; punctuation and capitals don't matter. Anything unmatched is listed, not added.
+- The list is saved in the GM's browser and applies to every stall stocked from then on. Browsers can't watch a file, so import it again after editing.
+
+## Artwork
+
+`docs/artist-asset-list.md` is the brief. To add or replace pictures, unzip the package and run:
 
 ```bash
 npm run art -- /path/to/quartermaster-assets
 ```
 
-It checks sizes and transparency, converts the files into `public/assets`, and lists anything missing. Rebuild afterwards. Missing art never breaks the extension. `item-card` is imported but not used yet: item cards are plain labels for now.
+It checks sizes and transparency, converts the files into `public/assets`, and lists anything missing. Any picture can have extra versions, such as `portrait-stables-a.png`; they show up under **Customize look**, where the GM can also borrow pictures between merchants.
 
 ## How it works
 

@@ -1,13 +1,24 @@
-import { portrait, stallFront } from '../art';
+import { chosenUrl } from '../art';
 import { PRESETS } from '../api/presets';
 import { useStore } from '../obr/useObrSync';
+import type { PresetId, ShopState } from '../types/quartermaster';
+
+/** The merchant's face, zoomed in from the half-length portrait so it reads at a small size. */
+export function Face({ src, alt, className = '' }: { src: string; alt: string; className?: string }) {
+  return (
+    <span className={`block shrink-0 overflow-hidden bg-espresso ${className}`}>
+      <img src={src} alt={alt} className="size-full origin-[50%_6%] scale-[1.75] object-cover" />
+    </span>
+  );
+}
 
 export function ShopHeader() {
   const { shop, isGM } = useStore();
   const preset = shop.isOpen || isGM ? shop.preset : null;
-  const front = stallFront(preset ?? 'closed');
-  const face = preset && portrait(preset);
   const info = PRESETS.find((p) => p.id === preset);
+  // Which stall stands behind the closed shutters doesn't matter: that picture is shared
+  const front = preset ? chosenUrl(shop, 'front', preset) : chosenUrl(shop, 'closed', 'blacksmith');
+  const face = preset && chosenUrl(shop, 'portrait', preset);
 
   return (
     <header className="relative">
@@ -19,7 +30,7 @@ export function ShopHeader() {
         </span>
       </div>
       <div className={`relative flex items-end gap-3 px-3 pb-3 ${face ? '-mt-14' : '-mt-10'}`}>
-        {face && <img src={face} alt={`The ${info!.label} merchant`} className="size-24 shrink-0 rounded-xl border-2 border-brass/60 bg-espresso object-cover shadow-lg" />}
+        {face && <Face src={face} alt={`The ${info!.label} merchant`} className="size-24 rounded-xl border-2 border-brass/60 shadow-lg" />}
         <div className="min-w-0">
           <h1 className="truncate font-display text-xl font-semibold leading-tight">
             {preset ? shop.name || info!.label : isGM ? 'Set up a stall' : 'The market is quiet'}
@@ -28,5 +39,17 @@ export function ShopHeader() {
         </div>
       </div>
     </header>
+  );
+}
+
+/** Small preview of a shop's look: stall front with the merchant's face over it. */
+export function LookPreview({ shop, preset }: { shop: ShopState; preset: PresetId }) {
+  const front = chosenUrl(shop, 'front', preset);
+  const face = chosenUrl(shop, 'portrait', preset);
+  return (
+    <div className="relative aspect-video overflow-hidden rounded-lg bg-walnut">
+      {front && <img src={front} alt="Current stall front" className="size-full object-cover" />}
+      {face && <Face src={face} alt="Current merchant" className="!absolute bottom-2 left-2 size-20 rounded-lg border-2 border-brass/60" />}
+    </div>
   );
 }

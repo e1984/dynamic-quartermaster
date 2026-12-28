@@ -1,12 +1,54 @@
-import type { PresetId } from './types/quartermaster';
+import type { PresetId, ShopState } from './types/quartermaster';
 
-/** URL of a piece of artwork, or null if it hasn't been delivered yet. */
-const art = (path: string) => (__ART__.includes(path) ? new URL(`${import.meta.env.BASE_URL}assets/${path}`, location.href).href : null);
+/**
+ * Every picture has a name like "blacksmith" or "blacksmith-b" inside its family.
+ * The GM can put any picture of a family in any slot: an apothecary's portrait at the forge, say.
+ */
+const FAMILIES = {
+  front: { path: 'stall-front/stall-front-', standard: '' },
+  portrait: { path: 'portrait/portrait-', standard: '' },
+  map: { path: 'stall-map/stall-map-', standard: '' },
+  closed: { path: 'stall-front/stall-front-', standard: 'closed' },
+  card: { path: 'card/item-card', standard: '' },
+} as const;
+export type Family = keyof typeof FAMILIES;
 
-export const stallFront = (preset: PresetId | 'closed') => art(`stall-front/stall-front-${preset}.webp`);
-export const stallMap = (preset: PresetId) => art(`stall-map/stall-map-${preset}.webp`);
-export const portrait = (preset: PresetId) => art(`portrait/portrait-${preset}.webp`);
+const url = (file: string) => new URL(`${import.meta.env.BASE_URL}assets/${file}`, location.href).href;
+const fileOf = (family: Family, name: string) => `${FAMILIES[family].path}${name}.webp`;
+const has = (family: Family, name: string) => __ART__.includes(fileOf(family, name));
+
+/** Which slot of the shop's look a picture fills. */
+export const slotOf = (family: Family, preset: PresetId) => (family === 'closed' || family === 'card' ? family : `${family}:${preset}`);
+export const standardName = (family: Family, preset: PresetId) =>
+  family === 'closed' ? 'closed' : family === 'card' ? '' : preset;
+
+/** The picture in use, or null if its artwork hasn't been delivered. */
+export function chosenName(shop: Pick<ShopState, 'look'>, family: Family, preset: PresetId): string | null {
+  const choice = shop.look[slotOf(family, preset)];
+  if (choice !== undefined && has(family, choice)) return choice;
+  const standard = standardName(family, preset);
+  return has(family, standard) ? standard : null;
+}
+export function chosenUrl(shop: Pick<ShopState, 'look'>, family: Family, preset: PresetId): string | null {
+  const name = chosenName(shop, family, preset);
+  return name === null ? null : url(fileOf(family, name));
+}
+
+export const thumbUrl = (family: Family, name: string) => url(`thumb/${fileOf(family, name)}`);
+
+/** Everything the GM can choose from: this stall's own versions, then the rest of the family. */
+export function choices(family: Family, preset: PresetId): { own: string[]; others: string[] } {
+  const { path } = FAMILIES[family];
+  const names = __ART__.filter((f) => f.startsWith(path)).map((f) => f.slice(path.length, -'.webp'.length)).sort();
+  const standard = standardName(family, preset);
+  const isOwn = (n: string) => n === standard || new RegExp(`^${standard}-[a-z]$`).test(n);
+  const isClosed = (n: string) => n.startsWith('closed');
+  return {
+    own: names.filter(isOwn),
+    others: family === 'closed' || family === 'card' ? [] : names.filter((n) => !isOwn(n) && !isClosed(n)),
+  };
+}
 
 /** Pixel sizes of the map stalls: 300 px per map square. */
 export const STALL_DPI = 300;
-export const stallSize = (preset: PresetId) => (preset === 'stables' ? { width: 1200, height: 900 } : { width: 900, height: 600 });
+export const stallSize = (name: string) => (name.startsWith('stables') ? { width: 1200, height: 900 } : { width: 900, height: 600 });

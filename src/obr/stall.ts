@@ -1,5 +1,5 @@
-import OBR, { buildImage, buildLabel } from '@owlbear-rodeo/sdk';
-import { STALL_DPI, stallMap, stallSize } from '../art';
+import OBR, { buildImage, buildLabel, isImage } from '@owlbear-rodeo/sdk';
+import { chosenName, chosenUrl, STALL_DPI, stallSize } from '../art';
 import { isStallShown, STALL_KEY } from '../state';
 import type { PresetId, ShopState } from '../types/quartermaster';
 
@@ -8,13 +8,22 @@ export async function viewCenter() {
   return OBR.viewport.inverseTransformPoint({ x: width / 2, y: height / 2 });
 }
 
+function stallPicture(shop: ShopState, preset: PresetId) {
+  const url = chosenUrl(shop, 'map', preset);
+  if (!url) return null;
+  const size = stallSize(chosenName(shop, 'map', preset)!);
+  return {
+    image: { ...size, url, mime: 'image/webp' },
+    grid: { dpi: STALL_DPI, offset: { x: size.width / 2, y: size.height / 2 } },
+  };
+}
+
 /** Put the merchant's stall in the middle of the GM's view. Hidden from players until the shop opens. */
 export async function placeStall(shop: ShopState & { preset: PresetId }) {
   if (!(await OBR.scene.isReady())) throw new Error('Open a scene first, then place the stall.');
-  const url = stallMap(shop.preset);
-  const size = stallSize(shop.preset);
-  const builder = url
-    ? buildImage({ ...size, url, mime: 'image/webp' }, { dpi: STALL_DPI, offset: { x: size.width / 2, y: size.height / 2 } })
+  const picture = stallPicture(shop, shop.preset);
+  const builder = picture
+    ? buildImage(picture.image, picture.grid)
     : buildLabel().plainText(shop.name).backgroundColor('#2B231D').backgroundOpacity(0.92).fillColor('#D4A24C');
   await OBR.scene.items.addItems([
     builder
@@ -28,13 +37,18 @@ export async function placeStall(shop: ShopState & { preset: PresetId }) {
   ]);
 }
 
-/** Show the open shop's stall and hide the others. */
+/** Show the open shop's stall, hide the others, and keep each one's picture up to date. */
 export async function syncStalls(shop: ShopState) {
   if (!(await OBR.scene.isReady())) return;
   await OBR.scene.items.updateItems(
     (item) => STALL_KEY in item.metadata,
     (items) => {
-      for (const item of items) item.visible = isStallShown(shop, item.metadata[STALL_KEY] as PresetId);
+      for (const item of items) {
+        const preset = item.metadata[STALL_KEY] as PresetId;
+        item.visible = isStallShown(shop, preset);
+        const picture = stallPicture(shop, preset);
+        if (picture && isImage(item) && item.image.url !== picture.image.url) Object.assign(item, picture);
+      }
     },
   );
 }

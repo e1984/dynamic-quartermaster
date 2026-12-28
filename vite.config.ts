@@ -10,7 +10,7 @@ const base = process.env.BASE_PATH ?? '/';
 /** Artwork present in public/assets, so the UI can fall back cleanly for anything missing. */
 const assets = resolve(__dirname, 'public/assets');
 const art = existsSync(assets)
-  ? readdirSync(assets, { recursive: true }).map(String).filter((f) => f.endsWith('.webp')).map((f) => f.replaceAll('\\', '/'))
+  ? readdirSync(assets, { recursive: true }).map(String).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.webp') && !f.startsWith('thumb/'))
   : [];
 
 let outDir = 'dist';

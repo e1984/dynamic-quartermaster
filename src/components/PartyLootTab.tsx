@@ -1,20 +1,16 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { chosenUrl } from '../art';
 import { nameFromKey } from '../api/keys';
+import { download } from '../download';
 import { notifyError, send } from '../obr/commands';
 import { dropItemCard } from '../obr/itemCardBuilder';
 import { useStore } from '../obr/useObrSync';
 import { formatCp } from '../pricing';
 import { toCsv, toRecords } from '../lootExport';
 
-function download(name: string, type: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  Object.assign(document.createElement('a'), { href: url, download: name }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 export function PartyLootTab({ onOpen }: { onOpen: (key: string) => void }) {
-  const { loot, items, isGM } = useStore();
+  const { shop, loot, items, isGM } = useStore();
   const [confirming, setConfirming] = useState(false);
   if (!loot.length) return <p className="py-8 text-center text-pewter">The party's pack is empty. Purchases show up here for everyone.</p>;
 
@@ -37,7 +33,7 @@ export function PartyLootTab({ onOpen }: { onOpen: (key: string) => void }) {
                 <span className="block truncate font-medium hover:text-brass">{name}{e.count > 1 && <span className="price text-pewter"> ×{e.count}</span>}</span>
                 <span className="block truncate text-xs text-pewter">{e.purchasedBy} paid {formatCp(e.paidCp)}{e.count > 1 && ' each'}</span>
               </button>
-              <button className="btn btn-plain !py-1" disabled={!item} aria-label={`Drop item card for ${name}`} onClick={() => dropItemCard(item).catch(notifyError)}>Drop Item Card</button>
+              <button className="btn btn-plain !py-1" disabled={!item} aria-label={`Drop item card for ${name}`} onClick={() => dropItemCard(item, chosenUrl(shop, 'card', 'blacksmith')).catch(notifyError)}>Drop Item Card</button>
               {isGM && <button className="btn-icon" aria-label={`Remove ${name} from the pack`} title="Remove from the pack" onClick={() => send({ type: 'loot-remove', id: e.id }).catch(notifyError)}><X size={16} /></button>}
             </li>
           );

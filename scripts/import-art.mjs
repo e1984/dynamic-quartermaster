@@ -1,9 +1,10 @@
 /**
- * Check the artist's package and convert it for the extension.
+ * Check an artwork package and convert it for the extension.
  * Usage: npm run art -- /path/to/quartermaster-assets
+ * Each picture can have extra versions: stall-front-blacksmith.png, stall-front-blacksmith-a.png, -b, -c ...
  * Partial packages are fine: whatever is there and correct gets imported.
  */
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import sharp from 'sharp';
 
@@ -23,25 +24,49 @@ if (!existsSync(from)) {
   process.exit(1);
 }
 
-let problems = 0;
+let imported = 0;
+let bytes = 0;
+const problems = [];
 const missing = [];
-for (const [name, width, height, transparent] of wanted) {
-  const file = `${from}/${name}.png`;
-  if (!existsSync(file)) { missing.push(`${name}.png`); continue; }
-  const image = sharp(file);
+
+async function save(image, name) {
+  const out = `${to}/${name}`;
+  mkdirSync(dirname(out), { recursive: true });
+  const { size } = await image.toFile(out);
+  bytes += size;
+}
+
+async function importOne(name, width, height, transparent) {
+  const image = sharp(`${from}/${name}.png`);
   const [meta, stats] = await Promise.all([image.metadata(), image.stats()]);
   const issues = [];
   if (meta.format !== 'png') issues.push(`is really a ${meta.format} file`);
   if (meta.width !== width || meta.height !== height) issues.push(`is ${meta.width} × ${meta.height}, needs ${width} × ${height}`);
   if (transparent && stats.isOpaque) issues.push('has no transparency');
   if (!transparent && !stats.isOpaque) issues.push('has transparent areas but should be solid');
-  if (issues.length) { problems++; console.log(`✗ ${name}.png ${issues.join('; ')}`); continue; }
+  if (issues.length) return problems.push(`${name}.png ${issues.join('; ')}`);
 
-  const banner = name === 'store/store-banner'; // The store page wants a plain JPEG
-  const out = `${to}/${name}.${banner ? 'jpg' : 'webp'}`;
-  mkdirSync(dirname(out), { recursive: true });
-  const { size } = await (banner ? image.jpeg({ quality: 88 }) : image.webp({ quality: 86, alphaQuality: 95 })).toFile(out);
-  console.log(`✓ ${name} (${Math.round(size / 1024)} kB)`);
+  if (name.startsWith('store/')) await save(image.jpeg({ quality: 88 }), `${name}.jpg`); // The store page wants a plain JPEG
+  else {
+    await save(image.clone().webp({ quality: 84, alphaQuality: 95 }), `${name}.webp`);
+    await save(image.clone().resize({ width: 240 }).webp({ quality: 78 }), `thumb/${name}.webp`);
+  }
+  imported++;
 }
+
+for (const [name, ...spec] of wanted) {
+  const [dir, stem] = name.split('/');
+  const files = existsSync(`${from}/${dir}`) ? readdirSync(`${from}/${dir}`) : [];
+  if (!files.includes(`${stem}.png`)) missing.push(`${name}.png`);
+  // The store listing shows a single banner, so its other versions stay out
+  const pattern = dir === 'store' ? /^$/ : /^(-[a-z])?$/;
+  const versions = files.filter((f) => f.startsWith(stem) && f.endsWith('.png') && pattern.test(f.slice(stem.length, -4)));
+  await Promise.all(versions.map((f) => importOne(`${dir}/${f.slice(0, -4)}`, ...spec)));
+}
+
+console.log(`Imported ${imported} pictures (${(bytes / 1e6).toFixed(1)} MB with thumbnails)`);
 if (missing.length) console.log(`\nNot delivered yet:\n  ${missing.join('\n  ')}`);
-if (problems) { console.log(`\n${problems} file(s) need fixing and were not imported.`); process.exit(1); }
+if (problems.length) {
+  console.log(`\nNeed fixing, not imported:\n  ${problems.join('\n  ')}`);
+  process.exit(1);
+}

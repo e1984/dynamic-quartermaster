@@ -1,8 +1,25 @@
 import { useState } from 'react';
+import { fetchItem } from '../api/dnd5eClient';
 import { buildInventory, PRESETS, presetLabel } from '../api/presets';
 import { notifyError, send } from '../obr/commands';
 import { useStore } from '../obr/useObrSync';
-import type { PresetId, Ruleset } from '../types/quartermaster';
+import { changesFor, loadPriceList } from '../priceList';
+import type { PresetId, Ruleset, SrdItem, StockEntry } from '../types/quartermaster';
+
+/** Apply the GM's imported price list, if there is one, to freshly stocked goods. */
+async function withMyPrices(inventory: StockEntry[]): Promise<StockEntry[]> {
+  const list = loadPriceList();
+  if (!Object.keys(list).length) return inventory;
+  const items: Record<string, SrdItem> = {};
+  for (const r of await Promise.allSettled(inventory.map((e) => fetchItem(e.key)))) {
+    if (r.status === 'fulfilled') items[r.value.key] = r.value;
+  }
+  const changes = new Map(changesFor(inventory, items, list).map((c) => [c.key, c]));
+  return inventory.map((e) => {
+    const c = changes.get(e.key);
+    return c ? { ...e, priceCp: c.priceCp ?? null, stock: c.stock ?? e.stock } : e;
+  });
+}
 
 export function ShopPresets() {
   const { shop } = useStore();
@@ -15,7 +32,7 @@ export function ShopPresets() {
   async function stock(preset: PresetId, rules = ruleset, magic = forgeMagic) {
     setBusy(preset);
     try {
-      const inventory = await buildInventory(preset, rules, magic);
+      const inventory = await withMyPrices(await buildInventory(preset, rules, magic));
       await send({ type: 'stock', preset, name: presetLabel(preset), ruleset: rules, inventory });
     } catch (e) {
       notifyError(e instanceof TypeError ? new Error("The item library can't be reached. Check your connection and try again.") : e);

@@ -17,6 +17,7 @@ export const EMPTY_SHOP: ShopState = {
   ruleset: '2024',
   priceModifier: 0,
   inventory: [],
+  look: {},
 };
 
 // Compact room format: an ordinary item is just its key; anything customized becomes a tuple.
@@ -85,6 +86,23 @@ export function applyCommand(room: RoomData, cmd: Command, sender: Sender, id: s
     }
     case 'item':
       return { loot, shop: { ...shop, inventory: shop.inventory.map((e) => (e.key === cmd.key ? { ...e, ...cmd.patch } : e)) } };
+    case 'values': {
+      const changes = new Map(cmd.changes.map((c) => [c.key, c]));
+      return {
+        loot,
+        shop: {
+          ...shop,
+          inventory: shop.inventory.map((e) => {
+            const c = changes.get(e.key);
+            return c ? { ...e, priceCp: c.priceCp === undefined ? e.priceCp : c.priceCp, stock: c.stock ?? e.stock } : e;
+          }),
+        },
+      };
+    }
+    case 'look': {
+      const { [cmd.slot]: _, ...look } = shop.look;
+      return { loot, shop: { ...shop, look: cmd.choice === null ? look : { ...look, [cmd.slot]: cmd.choice } } };
+    }
     case 'remove':
       return { loot, shop: { ...shop, inventory: shop.inventory.filter((e) => e.key !== cmd.key) } };
     case 'buy': {

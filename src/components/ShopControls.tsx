@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { notifyError, send } from '../obr/commands';
+import { LookModal } from './LookModal';
+import { PriceListSection } from './PriceListSection';
 import { placeStall } from '../obr/stall';
 import { useStore } from '../obr/useObrSync';
 import type { PresetId, ShopState } from '../types/quartermaster';
@@ -8,6 +10,7 @@ import type { PresetId, ShopState } from '../types/quartermaster';
 export function ShopControls() {
   const { shop } = useStore();
   const [name, setName] = useState(shop.name);
+  const [styling, setStyling] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [switching, setSwitching] = useState(false);
   useEffect(() => setName(shop.name), [shop.name]);
@@ -44,13 +47,18 @@ export function ShopControls() {
         </button>
       </div>
       <HaggleSlider value={shop.priceModifier} />
+      <div className="flex gap-2">
+        <button className="btn btn-plain flex-1" onClick={() => setStyling(true)}>Customize look</button>
       <button
-        className="btn btn-plain w-full"
+        className="btn btn-plain flex-1"
         disabled={placing}
         onClick={() => run(setPlacing, () => placeStall(shop as ShopState & { preset: PresetId }))}
       >
         Place stall on map
       </button>
+      </div>
+      <PriceListSection />
+      {styling && <LookModal preset={shop.preset!} onClose={() => setStyling(false)} />}
     </section>
   );
 }

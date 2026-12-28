@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { normalize } from '../src/api/normalize';
 import { toCsv, toRecords } from '../src/lootExport';
+import { changesFor, parsePriceList } from '../src/priceList';
 import { applyModifier, formatCp, rarityToCp } from '../src/pricing';
 import { applyCommand, EMPTY_SHOP, packShop, readShop, SHOP_KEY, type RoomData } from '../src/state';
 import type { StockEntry } from '../src/types/quartermaster';
@@ -80,4 +81,34 @@ describe('SRD data', () => {
 it('exports CSV that a spreadsheet will not run', () => {
   const csv = toCsv(toRecords([{ id: '1', key: '24e:club', paidCp: 10, purchasedBy: '=HYPERLINK("x")', purchasedAt: 0, count: 1 }], {}));
   expect(csv.split('\r\n')[1]).toBe(`Club,1,0.1,,"'=HYPERLINK(""x"")",1970-01-01T00:00:00.000Z`);
+});
+
+describe('price list files', () => {
+  const values = (text: string) => Object.values(parsePriceList(text).list).map((v) => [v.name, v.priceCp, v.stock]);
+  it('reads CSV with a header in any order, quotes and blanks', () => {
+    expect(values('\uFEFFStock,Item,Cost\r\n3,"Horse, riding","1,500 gp"\r\n,Club,2 sp\r\nunlimited,Mace,\r\n')).toEqual([
+      ['Horse, riding', 150000, 3], ['Club', 20, undefined], ['Mace', undefined, -1],
+    ]);
+  });
+  it('reads headerless CSV, tabs, a coin in the header and plain text', () => {
+    expect(values('Club,1.5\nMace,5,2')).toEqual([['Club', 150, undefined], ['Mace', 500, 2]]);
+    expect(values('Name\tPrice (sp)\nClub\t3')).toEqual([['Club', 30, undefined]]);
+    expect(values('Longsword: 20 gp')).toEqual([['Longsword', 2000, undefined]]);
+    expect(values('Holy Water 25 gp\nRope: 5 sp')).toEqual([['Holy Water', 2500, undefined], ['Rope', 50, undefined]]);
+  });
+  it('reports what it cannot read, never guesses', () => {
+    const { list, problems } = parsePriceList('Name,Price\nClub,cheap\nPlate,1,500\nMace,0\nDagger,2');
+    expect(Object.keys(list)).toEqual(['dagger']);
+    expect(problems).toHaveLength(3);
+    expect(parsePriceList('Plate Armor,1,500 gp').problems).toHaveLength(1);
+    expect(values('Plate Armor: 1,500 gp\nHalf Plate 1,750\nShield - 10,,')).toEqual([['Plate Armor', 150000, undefined], ['Half Plate', 175000, undefined]]);
+  });
+  it('matches names loosely and skips prices equal to the SRD', () => {
+    const item = (key: string, name: string) => normalize(key, { index: 'x', name, cost: { quantity: 2, unit: 'gp' } });
+    const items = { '14e:a': item('14e:a', 'Horse, riding'), '14e:b': item('14e:b', 'Club') };
+    const { list } = parsePriceList('Name,Price\nhorse (Riding),90\nCLUB,2');
+    expect(changesFor([entry('14e:a'), entry('14e:b')], items, list)).toEqual([
+      { key: '14e:a', priceCp: 9000, stock: undefined }, { key: '14e:b', priceCp: null, stock: undefined },
+    ]);
+  });
 });

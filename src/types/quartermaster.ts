@@ -46,6 +46,8 @@ export interface ShopState {
   /** -50 to +100 (percent) */
   priceModifier: number;
   inventory: StockEntry[];
+  /** Chosen artwork by slot, e.g. { "portrait:stables": "arcane-b" }. Missing slots use the standard picture. */
+  look: Record<string, string>;
 }
 
 export interface LootEntry {
@@ -57,10 +59,15 @@ export interface LootEntry {
   count: number;
 }
 
+/** null puts the SRD price back; undefined leaves the value alone */
+export interface ValueChange { key: string; priceCp?: number | null; stock?: number }
+
 export type Command =
   | { type: 'stock'; preset: PresetId; name: string; ruleset: Ruleset; inventory: StockEntry[] }
   | { type: 'shop'; patch: Partial<Pick<ShopState, 'name' | 'isOpen' | 'priceModifier'>> }
   | { type: 'item'; key: string; patch: Partial<Omit<StockEntry, 'key'>> }
+  | { type: 'values'; changes: ValueChange[] }
+  | { type: 'look'; slot: string; choice: string | null }
   | { type: 'remove'; key: string }
   | { type: 'buy'; key: string; expectedCp: number }
   | { type: 'loot-remove'; id: string }

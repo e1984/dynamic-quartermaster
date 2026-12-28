@@ -112,7 +112,7 @@ try {
 
   await p1.getByRole('tab', { name: /pack/ }).click();
   await btn(p1, 'Drop item card for Longsword').click();
-  await until('card', () => room(() => window.room.items.some((i) => i.layer === 'NOTE' && i.text.plainText.includes('Longsword'))));
+  await until('card', () => room(() => window.room.items.some((i) => i.layer === 'NOTE' && JSON.stringify(i.text).includes('Longsword'))));
   await shot('pack', 'p1-pop');
   const [dl] = await Promise.all([page.waitForEvent('download'), btn(p1, 'Export CSV').click()]);
   assert.match(readFileSync(await dl.path(), 'utf8'), /Longsword,1,13\.5,3,/);
@@ -133,6 +133,45 @@ try {
   assert.equal(forged, 1);
   step('a GM command forged by a player is refused');
 
+  if (process.env.ART !== '0') {
+    assert.ok(await room(() => window.room.items[0].image.url.endsWith('stall-map-blacksmith.webp')));
+    assert.ok(await room(() => window.room.items.some((i) => i.layer === 'NOTE' && i.image.url.endsWith('card/item-card.webp'))));
+    await btn(gm, 'Customize look').click();
+    await btn(gm, 'Stall version 2').click();
+    await gm.getByRole('tab', { name: 'Merchant' }).click();
+    await btn(gm, 'Merchant from Arcane Oddities, version 3').click();
+    await until('player sees the new look', async () => {
+      const src = (await p1.locator('header img').evaluateAll((l) => l.map((i) => i.src))).join();
+      return src.includes('stall-front-blacksmith-a.') && src.includes('portrait-arcane-b.');
+    });
+    await gm.locator('dialog img').first().evaluate((i) => i.decode());
+    await shot('look-merchant', 'gm-pop');
+    await gm.getByRole('tab', { name: 'On the map' }).click();
+    await btn(gm, 'On the map from Stables & Tack, version 1').click();
+    await until('placed stall redrawn', () => room(() => { const i = window.room.items[0].image; return i.url.endsWith('stall-map-stables.webp') && i.width === 1200; }));
+    await gm.getByRole('tab', { name: 'Item card' }).click();
+    await btn(gm, 'Item card version 3').click();
+    await btn(gm, 'Close').click();
+    await until('card choice', async () => (await shop()).look.card === '-b');
+    step('looks mix and match across merchants, live for players and on the map');
+  }
+
+  const csv = (text) => ({ name: 'prices.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+  const [tpl] = await Promise.all([page.waitForEvent('download'), btn(gm, 'Download template').click()]);
+  const template = readFileSync(await tpl.path(), 'utf8');
+  assert.match(template, /^Name,Price \(gp\),Stock\r\n/);
+  assert.match(template, /\r\nLongsword,15,0\r\n/);
+  await gm.getByLabel('Price list file').setInputFiles(csv('Name,Price,Stock\nLongsword,"1,000 gp",4\nrope,7 sp,2\nMoon Cheese,1,\nClub,lots,\n'));
+  await gm.getByText('Saved 3 items. 1 updated in this stall.').waitFor();
+  await p1.getByRole('tab', { name: 'Stall' }).click();
+  await p1.locator('li', { hasText: 'Longsword' }).getByText('900 gp').waitFor();
+  await gm.getByText('2 notes').click();
+  await gm.getByText(/can't read the price "lots" for Club/).waitFor();
+  await gm.getByText('Not in this stall: rope, Moon Cheese').waitFor();
+  await gm.getByText('Your own prices').scrollIntoViewIfNeeded();
+  await shot('prices', 'gm-pop');
+  step('a CSV from the GM sets prices and stock, and reports what it could not use');
+
   await btn(gm, 'Pin Dagger').click();
   await until('pinned', async () => (await shop()).inventory.some((e) => e[3] === 1));
   for (const [label, min, max] of [['Apothecary', 25, 70], ['General Store', 100, 130], ['Stables & Tack', 25, 40], ['Arcane Oddities', 28, 32]]) {
@@ -144,12 +183,15 @@ try {
     assert.ok(s.inventory.length >= min && s.inventory.length <= max, `${label}: ${s.inventory.length}`);
     assert.equal(s.isOpen, false);
     assert.ok(s.inventory.some((e) => e[0] === '24e:dagger'));
+    if (label === 'General Store') assert.deepEqual(s.inventory.find((e) => e[0] === '24e:rope'), ['24e:rope', 2, 70, 0]);
     if (label === 'Apothecary') await btn(gm, 'Details for Potion of Greater Healing').waitFor();
     console.log(`  ${label} 2024: ${s.inventory.length} items, ${size} bytes`);
     await shot(`gm-${label.split(' ')[0].toLowerCase()}`, 'gm-pop');
   }
   assert.equal(await room(() => window.room.items[0].visible), false);
   assert.equal((await shop()).inventory.filter((e) => e[1] === 1).length, 20);
+  await btn(gm, 'Forget my prices').click();
+  await btn(gm, 'Forget my prices').waitFor({ state: 'detached' });
   step('every merchant stocks; the pinned dagger follows; the old map stall is hidden');
 
   for (const [label, magic] of [['Arcane Oddities', 20], ['Apothecary', 0], ['General Store', 0], ['Blacksmith', 0]]) {
