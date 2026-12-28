@@ -76,7 +76,7 @@ OBR.onReady(async () => {
     id: `${STALL_KEY}/browse`,
     icons: [
       {
-        icon: `${import.meta.env.BASE_URL}icon.svg`,
+        icon: `${import.meta.env.BASE_URL}toolbar.svg`,
         label: 'Browse shop',
         filter: { max: 1, every: [{ key: ['metadata', STALL_KEY], value: undefined, operator: '!=' }] },
       },

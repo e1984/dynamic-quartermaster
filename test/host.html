@@ -8,7 +8,7 @@ const clients = {
   p1: { connectionId: 'c-p1', id: 'u-p1', name: 'Pip', role: 'PLAYER' },
   p2: { connectionId: 'c-p2', id: 'u-p2', name: 'Rook', role: 'PLAYER' },
 };
-const room = window.room = { metadata: {}, items: [], toasts: [], permissions: ['NOTE_CREATE'], clients, menus: {}, opened: [], sceneReady: true };
+const room = window.room = { metadata: {}, items: [], toasts: [], permissions: ['NOTE_CREATE', 'TEXT_CREATE'], clients, menus: {}, opened: [], sceneReady: true };
 const frames = []; // {client, win, subs}
 const ref = btoa(`${location.origin} room1`);
 const post = (f, id, data) => f.win.postMessage({ id, data: structuredClone(data) }, new URL(EXT).origin);
@@ -38,6 +38,7 @@ const api = {
   OBR_NOTIFICATION_SHOW: ({ message, variant }, f) => (room.toasts.push([f.client.name, variant, message]), { id: 'n' }),
   OBR_CONTEXT_MENU_CREATE: (d, f) => ((room.menus[f.client.name] = { ...d, frame: f }), {}),
   OBR_ACTION_OPEN: (_, f) => (room.opened.push(f.client.name), {}),
+  OBR_SCENE_GRID_GET_DPI: () => ({ dpi: 150 }),
   OBR_SCENE_IS_READY: () => ({ ready: room.sceneReady }),
   OBR_SCENE_ITEMS_GET_ALL_ITEMS: () => ({ items: room.items }),
   OBR_SCENE_ITEMS_ADD_ITEMS: ({ items }) => (room.items.push(...items), {}),

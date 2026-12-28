@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalize } from '../src/api/normalize';
 import { toCsv, toRecords } from '../src/lootExport';
 import { changesFor, parsePriceList } from '../src/priceList';
+import { layoutCard, TEXT_AREA } from '../src/obr/cardText';
 import { applyModifier, formatCp, rarityToCp } from '../src/pricing';
 import { applyCommand, EMPTY_SHOP, packShop, readShop, SHOP_KEY, type RoomData } from '../src/state';
 import type { StockEntry } from '../src/types/quartermaster';
@@ -110,5 +111,18 @@ describe('price list files', () => {
     expect(changesFor([entry('14e:a'), entry('14e:b')], items, list)).toEqual([
       { key: '14e:a', priceCp: 9000, stock: undefined }, { key: '14e:b', priceCp: null, stock: undefined },
     ]);
+  });
+});
+
+describe('item cards', () => {
+  it('always carry the name and facts, and shorten long descriptions to fit', () => {
+    const sword = normalize('24e:longsword', { index: 'longsword', name: 'Longsword', cost: { quantity: 15, unit: 'gp' }, weight: 3, damage: { damage_dice: '1d8', damage_type: { index: 'slashing', name: 'Slashing' } } });
+    const card = layoutCard(sword);
+    expect(card.title.text).toBe('Longsword');
+    expect(card.body.text).toMatch(/1d8/);
+    expect(card.body.text.match(/3 lb/g)).toHaveLength(1);
+    const long = layoutCard({ ...sword, description: ['word '.repeat(2000)] });
+    expect(long.body.text).toMatch(/1d8[^]*word…$/);
+    expect(long.title.height + long.body.height).toBeLessThan(TEXT_AREA.height);
   });
 });

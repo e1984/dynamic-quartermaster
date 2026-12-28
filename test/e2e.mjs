@@ -113,7 +113,7 @@ try {
 
   await p1.getByRole('tab', { name: /pack/ }).click();
   await btn(p1, 'Drop item card for Longsword').click();
-  await until('card', () => room(() => window.room.items.some((i) => i.layer === 'NOTE' && JSON.stringify(i.text).includes('Longsword'))));
+  await until('card', () => room(() => window.room.items.some((i) => i.type === 'TEXT' ? i.text.plainText === 'Longsword' && window.room.items.some((c) => c.id === i.attachedTo) : i.type === 'LABEL' && i.text.plainText.includes('Longsword'))));
   await shot('pack', 'p1-pop');
   const [dl] = await Promise.all([page.waitForEvent('download'), btn(p1, 'Export CSV').click()]);
   assert.match(readFileSync(await dl.path(), 'utf8'), /Longsword,1,13\.5,3,/);
