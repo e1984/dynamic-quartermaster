@@ -72,7 +72,7 @@ Animated GIF and WebP files work on the Add a merchant page and in zips. Every p
 
 ## Item cards
 
-A dropped card is a local item that only the person who dropped it can see. **Show everyone** turns it into an ordinary item on the map. A private card is gone after a reload.
+A dropped card starts hidden on the map. The person who placed it, a GM, or a player allowed to update notes can show it from the party's pack. Players' requests go through the GM's browser, because Owlbear lets only GMs hide and show items (`src/obr/cards.ts`).
 
 - **Names** are pictures, because Owlbear can't be relied on to draw a script font. `npm run titles` remakes them; it needs Playwright.
 - **Long descriptions:** anything over 100 words uses the short version in `src/data/summaries.ts`. The shop's item details keep the full rules.

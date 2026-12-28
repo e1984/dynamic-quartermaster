@@ -1,8 +1,8 @@
 import OBR from '@owlbear-rodeo/sdk';
 import { CHANNEL } from '../state';
-import type { Command } from '../types/quartermaster';
+import type { CardCommand, Command } from '../types/quartermaster';
 
-export interface CommandMessage { id: string; command: Command }
+export interface CommandMessage { id: string; command: Command | CardCommand }
 export interface ReplyMessage { id: string; error?: string }
 
 const waiting = new Map<string, (r: ReplyMessage) => void>();
@@ -12,7 +12,7 @@ export function listenForReplies() {
 }
 
 /** Ask the GM's background page to apply a change. Rejects with a message fit for the user. */
-export function send(command: Command): Promise<void> {
+export function send(command: Command | CardCommand): Promise<void> {
   const id = crypto.randomUUID();
   return new Promise<void>((resolve, reject) => {
     const finish = (error?: string) => {

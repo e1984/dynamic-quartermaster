@@ -75,3 +75,8 @@ export type Command =
   | { type: 'buy'; key: string; expectedCp: number }
   | { type: 'loot-remove'; id: string }
   | { type: 'loot-clear' };
+
+/** `id` is the pack entry. Any player can send these; the GM's side checks who may do what. */
+export type CardCommand =
+  | { type: 'card-drop'; id: string; position: { x: number; y: number }; quote?: { text: string; by: string } }
+  | { type: 'card-show' | 'card-hide' | 'card-remove'; id: string };

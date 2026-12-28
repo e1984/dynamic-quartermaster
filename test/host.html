@@ -8,15 +8,14 @@ const clients = {
   p1: { connectionId: 'c-p1', id: 'u-p1', name: 'Pip', role: 'PLAYER' },
   p2: { connectionId: 'c-p2', id: 'u-p2', name: 'Rook', role: 'PLAYER' },
 };
-const room = window.room = { metadata: {}, items: [], local: {}, toasts: [], permissions: ['NOTE_CREATE', 'TEXT_CREATE'], clients, menus: {}, opened: [], sceneReady: true };
+const room = window.room = { metadata: {}, items: [], toasts: [], permissions: ['NOTE_CREATE', 'TEXT_CREATE'], clients, menus: {}, opened: [], sceneReady: true };
 const frames = []; // {client, win, subs}
 const ref = btoa(`${location.origin} room1`);
 const post = (f, id, data) => f.win.postMessage({ id, data: structuredClone(data) }, new URL(EXT).origin);
 const player = (c) => ({ ...c, color: '#fff', syncView: false, metadata: {} });
 const others = (c) => Object.values(clients).filter((x) => x !== c && !x.gone).map(player);
 const emitTo = (sub, id, data) => frames.filter((f) => f.subs.has(sub)).forEach((f) => post(f, id, data));
-const local = (f) => (room.local[f.client.name] ??= []);
-const localChanged = (f) => (frames.filter((x) => x.client === f.client && x.subs.has('OBR_SCENE_LOCAL_SUBSCRIBE')).forEach((x) => post(x, 'OBR_SCENE_LOCAL_EVENT_CHANGE', { items: local(f) })), {});
+const changed = () => (emitTo('OBR_SCENE_ITEMS_SUBSCRIBE', 'OBR_SCENE_ITEMS_EVENT_CHANGE', { items: room.items }), {});
 const api = {
   OBR_PLAYER_GET_CONNECTION_ID: (_, f) => ({ connectionId: f.client.connectionId }),
   OBR_PLAYER_GET_ROLE: (_, f) => ({ role: f.client.role }),
@@ -43,11 +42,18 @@ const api = {
   OBR_SCENE_GRID_GET_DPI: () => ({ dpi: 150 }),
   OBR_SCENE_IS_READY: () => ({ ready: room.sceneReady }),
   OBR_SCENE_ITEMS_GET_ALL_ITEMS: () => ({ items: room.items }),
-  OBR_SCENE_ITEMS_ADD_ITEMS: ({ items }) => (room.items.push(...items), {}),
-  OBR_SCENE_ITEMS_UPDATE_ITEMS: ({ updates }) => (updates.forEach((u) => Object.assign(room.items.find((i) => i.id === u.id), u)), {}),
-  OBR_SCENE_LOCAL_GET_ALL_ITEMS: (_, f) => ({ items: local(f) }),
-  OBR_SCENE_LOCAL_ADD_ITEMS: ({ items }, f) => (local(f).push(...items), localChanged(f)),
-  OBR_SCENE_LOCAL_DELETE_ITEMS: ({ ids }, f) => ((room.local[f.client.name] = local(f).filter((i) => !ids.includes(i.id))), localChanged(f)),
+  // Like Owlbear, only a GM may hide or show things
+  OBR_SCENE_ITEMS_ADD_ITEMS: ({ items }, f) => {
+    if (f.client.role !== 'GM' && items.some((i) => !i.visible)) throw new Error('only GMs hide things');
+    room.items.push(...items);
+    return changed();
+  },
+  OBR_SCENE_ITEMS_UPDATE_ITEMS: ({ updates }, f) => {
+    if (f.client.role !== 'GM') throw new Error('not allowed');
+    updates.forEach((u) => Object.assign(room.items.find((i) => i.id === u.id), u));
+    return changed();
+  },
+  OBR_SCENE_ITEMS_DELETE_ITEMS: ({ ids }) => ((room.items = room.items.filter((i) => !ids.includes(i.id))), changed()),
   OBR_VIEWPORT_GET_WIDTH: () => ({ width: 1200 }),
   OBR_VIEWPORT_GET_HEIGHT: () => ({ height: 800 }),
   OBR_VIEWPORT_INVERSE_TRANSFORM_POINT: ({ point }) => ({ point }),
@@ -65,6 +71,9 @@ addEventListener('message', (e) => {
     catch (err) { post(f, `${id}_ERROR${nonce}`, { message: err.message }); }
   }, 5 + Math.random() * 15);
 });
+window.setPermissions = (permissions) => { room.permissions = permissions; emitTo('OBR_ROOM_PERMISSIONS_SUBSCRIBE', 'OBR_ROOM_PERMISSIONS_EVENT_CHANGE', { permissions }); };
+// A GM using Owlbear's own Show button on one item
+window.nativeShow = (id, visible) => { room.items.find((i) => i.id === id).visible = visible; changed(); };
 window.clickMenu = (name) => post(room.menus[name].frame, 'OBR_CONTEXT_MENU_EVENT_CLICK', { id: room.menus[name].id, context: { items: [] }, elementId: 'x' });
 for (const [key, client] of Object.entries(clients)) for (const kind of ['bg', 'pop']) {
   const el = document.createElement('iframe');

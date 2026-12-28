@@ -1,26 +1,44 @@
 import { useEffect, useState } from 'react';
+import OBR from '@owlbear-rodeo/sdk';
 import { Sparkles, X } from 'lucide-react';
 import { aiSettings, writeQuote } from '../ai/quoteWriter';
-import { chosenUrl } from '../art';
 import { nameFromKey } from '../api/keys';
 import { download } from '../download';
 import { notifyError, send } from '../obr/commands';
-import { dropItemCard, putCardAway, shareCard, watchPrivateCards } from '../obr/itemCardBuilder';
+import { currentCards, mayChange, watchCards, type PlacedCard } from '../obr/cards';
+import { viewCenter } from '../obr/stall';
 import { useStore } from '../obr/useObrSync';
-import type { SrdItem } from '../types/quartermaster';
+import type { CardCommand, SrdItem } from '../types/quartermaster';
 import { formatCp } from '../pricing';
 import { toCsv, toRecords } from '../lootExport';
 
 export function PartyLootTab({ onOpen }: { onOpen: (key: string) => void }) {
-  const { shop, loot, items, isGM } = useStore();
+  const { loot, items, isGM } = useStore();
   const [confirming, setConfirming] = useState(false);
   const [writing, setWriting] = useState<string | null>(null);
-  const [out, setOut] = useState<string[]>([]);
-  useEffect(() => watchPrivateCards(setOut), []);
-  // Cards whose entry has left the pack would have no buttons to clear them
-  useEffect(() => out.filter((id) => !loot.some((e) => e.id === id)).forEach((id) => void putCardAway(id).catch(() => {})), [out, loot]);
+  const [cards, setCards] = useState<PlacedCard[]>([]);
+  const [permissions, setPermissions] = useState<string[]>([]);
+  const [placing, setPlacing] = useState<string | null>(null);
+  useEffect(() => watchCards(setCards), []);
+  useEffect(() => {
+    void OBR.room.getPermissions().then(setPermissions);
+    return OBR.room.onPermissionsChange(setPermissions);
+  }, []);
   const ai = isGM ? aiSettings() : null;
-  const cardUrl = () => chosenUrl(shop, 'card', 'blacksmith');
+  const me = { id: OBR.player.id, isGM };
+
+  async function dropCard(id: string, quote?: { text: string; by: string }) {
+    setPlacing(id);
+    try {
+      if (!(await OBR.scene.isReady())) throw new Error('The GM needs to open a scene first.');
+      await send({ type: 'card-drop', id, position: await viewCenter(), quote });
+    } catch (e) {
+      notifyError(e);
+    } finally {
+      setPlacing(null);
+    }
+  }
+  const change = (type: Exclude<CardCommand['type'], 'card-drop'>, id: string) => void send({ type, id }).catch(notifyError);
 
   async function dropAiCard(id: string, item: SrdItem) {
     setWriting(id);
@@ -29,9 +47,7 @@ export function PartyLootTab({ onOpen }: { onOpen: (key: string) => void }) {
         notifyError(new Error(`${e.message} The card has a ready-made quote instead.`));
         return undefined;
       });
-      await dropItemCard(id, item, cardUrl(), quote);
-    } catch (e) {
-      notifyError(e);
+      await dropCard(id, quote);
     } finally {
       setWriting(null);
     }
@@ -51,24 +67,29 @@ export function PartyLootTab({ onOpen }: { onOpen: (key: string) => void }) {
         {[...loot].sort((a, b) => b.purchasedAt - a.purchasedAt).map((e) => {
           const item = items[e.key];
           const name = item?.name ?? nameFromKey(e.key);
+          const placed = currentCards(cards.filter((c) => c.entry === e.id && mayChange(c, me, permissions.includes('NOTE_UPDATE'))));
+          const hidden = placed.some((c) => !c.visible);
+          const removable = placed.some((c) => mayChange(c, me, permissions.includes('NOTE_DELETE')));
           return (
             <li key={e.id} className="flex flex-wrap items-center justify-end gap-2 rounded-lg bg-walnut py-2 pl-3 pr-2">
               <button className="min-w-28 flex-1 text-left" onClick={() => onOpen(e.key)} aria-label={`Details for ${name}`}>
                 <span className="block truncate font-medium hover:text-brass">{name}{e.count > 1 && <span className="price text-pewter"> ×{e.count}</span>}</span>
                 <span className="block truncate text-xs text-pewter">{e.purchasedBy} paid {formatCp(e.paidCp)}{e.count > 1 && ' each'}</span>
               </button>
-              <button className="btn btn-plain !py-1" disabled={!item} aria-label={`Drop item card for ${name}`} onClick={() => dropItemCard(e.id, item, cardUrl()).catch(notifyError)}>{ai ? 'Drop card' : 'Drop Item Card'}</button>
+              <button className="btn btn-plain !py-1" disabled={!item || placing !== null} aria-label={`Drop item card for ${name}`} onClick={() => void dropCard(e.id)}>{ai ? 'Drop card' : 'Drop Item Card'}</button>
               {ai && (
                 <button className="btn btn-plain !px-2 !py-1" disabled={!item || writing !== null} aria-label={`Drop item card for ${name} with an AI quote`} onClick={() => void dropAiCard(e.id, item)}>
                   <Sparkles size={14} /> {writing === e.id ? 'Writing…' : 'AI quote'}
                 </button>
               )}
               {isGM && <button className="btn-icon" aria-label={`Remove ${name} from the pack`} title="Remove from the pack" onClick={() => send({ type: 'loot-remove', id: e.id }).catch(notifyError)}><X size={16} /></button>}
-              {out.includes(e.id) && (
+              {placed.length > 0 && (
                 <div className="flex w-full items-center gap-2 border-t border-cream/10 pr-1 pt-2">
-                  <span className="min-w-0 flex-1 text-xs text-pewter">Only you can see this card.</span>
-                  <button className="btn btn-brass !py-1" aria-label={`Show everyone the card for ${name}`} onClick={() => shareCard(e.id).catch(notifyError)}>Show everyone</button>
-                  <button className="btn btn-plain !py-1" aria-label={`Put away the card for ${name}`} onClick={() => putCardAway(e.id).catch(notifyError)}>Put away</button>
+                  <span className="min-w-0 flex-1 text-xs text-pewter">{hidden ? 'Card is hidden from players.' : 'Everyone can see the card.'}</span>
+                  {hidden
+                    ? <button className="btn btn-brass !py-1" aria-label={`Show the card for ${name}`} onClick={() => change('card-show', e.id)}>Show card</button>
+                    : <button className="btn btn-plain !py-1" aria-label={`Hide the card for ${name}`} onClick={() => change('card-hide', e.id)}>Hide card</button>}
+                  {removable && <button className="btn btn-plain !py-1" aria-label={`Remove the card for ${name}`} onClick={() => change('card-remove', e.id)}>Remove</button>}
                 </div>
               )}
             </li>
