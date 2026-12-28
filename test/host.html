@@ -11,7 +11,7 @@ const clients = {
 const room = window.room = { metadata: {}, items: [], toasts: [], permissions: ['NOTE_CREATE'], clients, menus: {}, opened: [], sceneReady: true };
 const frames = []; // {client, win, subs}
 const ref = btoa(`${location.origin} room1`);
-const post = (f, id, data) => f.win.postMessage({ id, data: structuredClone(data) }, EXT);
+const post = (f, id, data) => f.win.postMessage({ id, data: structuredClone(data) }, new URL(EXT).origin);
 const player = (c) => ({ ...c, color: '#fff', syncView: false, metadata: {} });
 const others = (c) => Object.values(clients).filter((x) => x !== c && !x.gone).map(player);
 const emitTo = (sub, id, data) => frames.filter((f) => f.subs.has(sub)).forEach((f) => post(f, id, data));

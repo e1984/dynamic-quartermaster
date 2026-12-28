@@ -2,6 +2,7 @@
  * Drives the built extension as a GM and two players inside a stand-in Owlbear room.
  * Usage: SRD_DATA=/path/to/5e-database/src SHOTS=/some/dir node test/e2e.mjs   (run `npm run build` first)
  * Or set LIVE=1 to use the real dnd5eapi.co instead of a local copy of its data.
+ * Add EXT_URL=https://... (no trailing slash) to test a published copy.
  * SRD_DATA is a checkout of https://github.com/5e-bits/5e-database, the data behind dnd5eapi.co.
  */
 import assert from 'node:assert/strict';
@@ -53,7 +54,7 @@ try {
   page = await context.newPage();
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
-  await page.goto('http://localhost:4802/?ext=http://localhost:4801');
+  await page.goto(`http://localhost:4802/?ext=${process.env.EXT_URL ?? 'http://localhost:4801'}`);
   const [gm, p1, p2] = ['gm-pop', 'p1-pop', 'p2-pop'].map((n) => page.frameLocator(`iframe[name="${n}"]`));
   const room = (fn, arg) => page.evaluate(fn, arg);
   const shop = () => room(() => window.room.metadata['io.github.e1984.quartermaster/state']);
