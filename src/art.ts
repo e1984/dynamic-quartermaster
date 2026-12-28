@@ -1,3 +1,4 @@
+import { stockOf } from './api/presets';
 import type { PresetId, ShopState } from './types/quartermaster';
 
 /**
@@ -26,8 +27,8 @@ export const standardName = (family: Family, preset: PresetId) =>
 export function chosenName(shop: Pick<ShopState, 'look'>, family: Family, preset: PresetId): string | null {
   const choice = shop.look[slotOf(family, preset)];
   if (choice !== undefined && has(family, choice)) return choice;
-  const standard = standardName(family, preset);
-  return has(family, standard) ? standard : null;
+  // An added merchant can come without some pictures; it borrows those from the built-in one selling the same things
+  return [standardName(family, preset), standardName(family, stockOf(preset) ?? 'general-store')].find((name) => has(family, name)) ?? null;
 }
 export function chosenUrl(shop: Pick<ShopState, 'look'>, family: Family, preset: PresetId): string | null {
   const name = chosenName(shop, family, preset);

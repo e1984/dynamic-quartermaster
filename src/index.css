@@ -37,3 +37,7 @@
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* "Add a merchant" page: see-through artwork, and a stand-in battle map */
+.checker { background: repeating-conic-gradient(#3a3029 0% 25%, #2b231d 0% 50%) 0 0 / 16px 16px; }
+.map-grid { background: linear-gradient(#0002 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, #0002 1px, transparent 1px) 0 0 / 40px 40px, #7d8a63; }

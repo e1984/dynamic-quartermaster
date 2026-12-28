@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { normalize } from '../src/api/normalize';
 import { toCsv, toRecords } from '../src/lootExport';
 import { changesFor, parsePriceList } from '../src/priceList';
-import { layoutCard, LINE_HEIGHT, TEXT_AREA } from '../src/obr/cardText';
+import { cardDescription, layoutCard, LINE_HEIGHT, TEXT_AREA } from '../src/obr/cardText';
+import { ALL_QUOTES, quotesFor } from '../src/data/quotes';
+import { ALL_SUMMARIES, summaryOf } from '../src/data/summaries';
 import { applyModifier, formatCp, rarityToCp } from '../src/pricing';
 import { applyCommand, EMPTY_SHOP, packShop, readShop, SHOP_KEY, type RoomData } from '../src/state';
 import type { StockEntry } from '../src/types/quartermaster';
@@ -115,7 +117,7 @@ describe('price list files', () => {
 });
 
 describe('item cards', () => {
-  it('always carry the name and facts, and shorten long descriptions to fit', () => {
+  it('always carry the name and facts, and shrink and grow to hold whole descriptions', () => {
     const sword = normalize('24e:longsword', { index: 'longsword', name: 'Longsword', cost: { quantity: 15, unit: 'gp' }, weight: 3, damage: { damage_dice: '1d8', damage_type: { index: 'slashing', name: 'Slashing' } } });
     const card = layoutCard(sword);
     expect(card.title.text).toBe('Longsword');
@@ -123,8 +125,28 @@ describe('item cards', () => {
     expect(card.body.text.match(/3 lb/g)).toHaveLength(1);
     const bag = layoutCard({ ...sword, name: 'Bag of Holding' }).title;
     expect(bag.height).toBeCloseTo(bag.size * LINE_HEIGHT); // One line, so no gap is left under it
-    const long = layoutCard({ ...sword, description: ['word '.repeat(2000)] });
-    expect(long.body.text).toMatch(/1d8[^]*word…$/);
+    const long = layoutCard({ ...sword, description: [`${'word '.repeat(1000)}end`, '| d4 | Effect |', '|---|---|', '| 1 | Bang |'] });
+    expect(long.body.text).toMatch(/1d8[^]*word end\nd4 – Effect\n1 – Bang$/);
+    expect(long.scale).toBe(2);
     expect(long.title.height + long.body.height).toBeLessThan(TEXT_AREA.height);
+  });
+  it('use a short version of long descriptions, and only of long ones', () => {
+    const bag = (words: number) => normalize('24m:bag-of-holding', { index: 'bag-of-holding', name: 'Bag of Holding', desc: ['Wondrous Item (Uncommon)', 'word '.repeat(words)] });
+    expect(cardDescription(bag(200))).toMatch(/always weighs 5 pounds[^]*Full rules/);
+    expect(cardDescription(bag(90))).toMatch(/^word/);
+    expect(summaryOf('14m:bag-of-holding')).toMatch(/always weighs 15 pounds/);
+    for (const [name, text] of ALL_SUMMARIES) expect(text.split(/\s+/).length, name).toBeLessThanOrEqual(100);
+  });
+  it('carry a quote that suits the item and fits under the text', () => {
+    for (const { text, by } of ALL_QUOTES.flat()) {
+      expect(text).toMatch(/^“.+”$/);
+      expect(by).toMatch(/^— .+, (human|elf|half-elf|dwarf|halfling|gnome|half-orc|tiefling|dragonborn|goliath|goblin|kobold) .+, aged \d+$/);
+    }
+    const said = (index: string) => quotesFor({ key: `24m:${index}`, source: 'magic-items' });
+    expect(said('ring-of-the-ram')).toEqual(said('ring-of-warmth'));
+    expect(said('ring-mail')).toEqual(said('plate-armor'));
+    expect(said('something-new')).toHaveLength(6);
+    const card = layoutCard(normalize('24e:rope', { index: 'rope', name: 'Rope', desc: 'word '.repeat(95) }), said('rope')[0]);
+    expect(card.title.height + card.body.height + card.quote!.height).toBeLessThan(TEXT_AREA.height);
   });
 });

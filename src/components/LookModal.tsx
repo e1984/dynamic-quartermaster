@@ -82,7 +82,7 @@ export function LookModal({ preset, onClose }: { preset: PresetId; onClose: () =
           <>
             <h3 className="mb-2 mt-5 text-xs text-pewter">Borrow from another merchant</h3>
             {grid(others, (name) => {
-              const owner = name.replace(/-[a-z]$/, '') as PresetId;
+              const owner = name.replace(/-[a-z]$/, '');
               return `${label} from ${presetLabel(owner)}, version ${name === owner ? 1 : name.charCodeAt(name.length - 1) - 95}`;
             })}
           </>

@@ -1,5 +1,8 @@
 export type Ruleset = '2014' | '2024';
-export type PresetId = 'blacksmith' | 'apothecary' | 'general-store' | 'stables' | 'arcane';
+/** What a stall sells. Each one is also a built-in merchant. */
+export type Stock = 'blacksmith' | 'apothecary' | 'general-store' | 'stables' | 'arcane';
+/** A built-in merchant, or an added one such as "m-mossandmoth" */
+export type PresetId = string;
 export type CoinUnit = 'cp' | 'sp' | 'ep' | 'gp' | 'pp';
 export type Source = 'equipment' | 'magic-items';
 

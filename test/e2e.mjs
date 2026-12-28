@@ -113,7 +113,7 @@ try {
 
   await p1.getByRole('tab', { name: /pack/ }).click();
   await btn(p1, 'Drop item card for Longsword').click();
-  await until('card', () => room(() => window.room.items.some((i) => i.type === 'TEXT' ? i.text.plainText === 'Longsword' && window.room.items.some((c) => c.id === i.attachedTo) : i.type === 'LABEL' && i.text.plainText.includes('Longsword'))));
+  await until('card', () => room(() => window.room.items.some((i) => i.type === 'TEXT' ? /1d8/.test(i.text.plainText) && window.room.items.some((c) => c.id === i.attachedTo) : i.type === 'LABEL' && i.text.plainText.includes('Longsword'))));
   await shot('pack', 'p1-pop');
   const [dl] = await Promise.all([page.waitForEvent('download'), btn(p1, 'Export CSV').click()]);
   assert.match(readFileSync(await dl.path(), 'utf8'), /Longsword,1,13\.5,3,/);
@@ -137,6 +137,8 @@ try {
   if (process.env.ART !== '0') {
     assert.ok(await room(() => window.room.items[0].image.url.endsWith('stall-map-blacksmith.webp')));
     assert.ok(await room(() => window.room.items.some((i) => i.layer === 'NOTE' && i.image.url.endsWith('card/item-card.webp'))));
+    assert.ok(await room(() => window.room.items.some((i) => /title\/longsword-\d+x1\.webp$/.test(i.image?.url) && i.attachedTo)));
+    assert.ok(await room(() => window.room.items.some((i) => i.type === 'TEXT' && /^“[^]+”\n— .+, aged \d+$/.test(i.text.plainText) && i.attachedTo)));
     await btn(gm, 'Customize look').click();
     await btn(gm, 'Stall version 2').click();
     await gm.getByRole('tab', { name: 'Merchant' }).click();

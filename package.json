@@ -1,6 +1,6 @@
 {
   "name": "dynamic-quartermaster",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "node test/e2e.mjs",
-    "art": "node scripts/import-art.mjs"
+    "art": "node scripts/import-art.mjs",
+    "titles": "node scripts/make-titles.mjs",
+    "template": "node scripts/make-template.mjs"
   },
   "dependencies": {
     "@fontsource/cinzel": "^6.0.0",
@@ -22,11 +24,13 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@fontsource/dancing-script": "^6.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^18.3.33",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.7.0",
+    "fflate": "^0.8.4",
     "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",

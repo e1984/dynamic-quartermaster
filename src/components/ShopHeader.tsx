@@ -1,5 +1,5 @@
 import { chosenUrl } from '../art';
-import { PRESETS } from '../api/presets';
+import { PRESETS, presetLabel } from '../api/presets';
 import { useStore } from '../obr/useObrSync';
 import type { PresetId, ShopState } from '../types/quartermaster';
 
@@ -30,10 +30,10 @@ export function ShopHeader() {
         </span>
       </div>
       <div className={`relative flex items-end gap-3 px-3 pb-3 ${face ? '-mt-14' : '-mt-10'}`}>
-        {face && <Face src={face} alt={`The ${info!.label} merchant`} className="size-24 rounded-xl border-2 border-brass/60 shadow-lg" />}
+        {face && <Face src={face} alt={`The ${info?.label ?? 'stall'} merchant`} className="size-24 rounded-xl border-2 border-brass/60 shadow-lg" />}
         <div className="min-w-0">
           <h1 className="truncate font-display text-xl font-semibold leading-tight">
-            {preset ? shop.name || info!.label : isGM ? 'Set up a stall' : 'The market is quiet'}
+            {preset ? shop.name || presetLabel(preset) : isGM ? 'Set up a stall' : 'The market is quiet'}
           </h1>
           <p className="mt-0.5 text-xs text-pewter">{info?.blurb ?? (isGM ? 'Pick a merchant to stock the shelves' : 'No shop is open right now')}</p>
         </div>

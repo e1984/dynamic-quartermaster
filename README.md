@@ -51,6 +51,21 @@ npm run art -- /path/to/quartermaster-assets
 
 It checks sizes and transparency, converts the files into `public/assets`, and lists anything missing. Any picture can have extra versions, such as `portrait-stables-a.png`; they show up under **Customize look**, where the GM can also borrow pictures between merchants.
 
+## Add a merchant
+
+Open **Add a merchant** next to the merchant buttons, or go to <https://e1984.github.io/dynamic-quartermaster/new-merchant.html>. It has an art template to download, checks and crops the pictures, and publishes the merchant for everyone.
+
+- Each merchant is one file in `merchants/`. The build unpacks it (`scripts/import-merchants.ts`), so it goes live about two minutes after it is saved. Players reload the room to see it.
+- Publishing needs a GitHub key that can write to this repository. The key is sent only to GitHub and is kept in the browser only if "Remember it" is ticked. Without a key, save the file and upload it to `merchants/` by hand.
+- To remove a merchant, delete its file.
+- `npm run template` remakes the art template.
+
+## Item cards
+
+- **Names** are pictures, because Owlbear can't be relied on to draw a script font. `npm run titles` remakes them; it needs Playwright.
+- **Long descriptions:** anything over 100 words uses the short version in `src/data/summaries.ts`. The shop's item details keep the full rules.
+- **Quotes** come from `src/data/quotes.ts`, picked at random from the lines that suit the item. One line is `quote|name|race and trade|age`.
+
 ## How it works
 
 - **Room data:** Owlbear allows 16 kB per room across all extensions, so the room holds only item keys, stock, price changes and the pack. Each browser loads item details from dnd5eapi.co and caches them for 30 days.
@@ -71,6 +86,8 @@ The end-to-end test runs a GM and two players in a stand-in Owlbear room. It nee
 ```bash
 npm run build && SRD_DATA=/path/to/5e-database/src npm run test:e2e
 ```
+
+`node test/merchant-page.mjs` tests adding a merchant, against a stand-in GitHub.
 
 ## Credits
 

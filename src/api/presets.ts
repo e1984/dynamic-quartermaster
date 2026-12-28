@@ -1,14 +1,23 @@
-import type { PresetId, Ruleset, SrdItem, StockEntry } from '../types/quartermaster';
+import type { PresetId, Ruleset, SrdItem, Stock, StockEntry } from '../types/quartermaster';
 import { fetchCategory, fetchItem, fetchMagicIndex } from './dnd5eClient';
 
-export const PRESETS: { id: PresetId; label: string; blurb: string }[] = [
+export interface Preset { id: PresetId; label: string; blurb: string; stock: Stock }
+const BUILT_IN: (Omit<Preset, 'stock'> & { id: Stock })[] = [
   { id: 'blacksmith', label: 'Blacksmith', blurb: 'Weapons, armor and shields' },
   { id: 'apothecary', label: 'Apothecary', blurb: 'Potions, remedies and vials' },
   { id: 'general-store', label: 'General Store', blurb: 'Adventuring gear and tools' },
   { id: 'stables', label: 'Stables & Tack', blurb: 'Mounts, saddles and carts' },
   { id: 'arcane', label: 'Arcane Oddities', blurb: 'Foci and a random magic haul' },
 ];
-export const presetLabel = (id: PresetId) => PRESETS.find((p) => p.id === id)!.label;
+/** The five built-in merchants, then the ones added through the "Add a merchant" page. */
+export const PRESETS: Preset[] = [
+  ...BUILT_IN.map((p) => ({ ...p, stock: p.id })),
+  ...__MERCHANTS__.map((m) => ({ id: m.id, label: m.name, blurb: m.blurb, stock: m.stock })),
+];
+const preset = (id: PresetId | null) => PRESETS.find((p) => p.id === id);
+// A room can remember a merchant that has since been taken out of the extension
+export const presetLabel = (id: PresetId) => preset(id)?.label ?? 'Merchant';
+export const stockOf = (id: PresetId | null) => preset(id)?.stock ?? null;
 
 const ARCANE_COUNT = 20;
 const FORGE_MAGIC_COUNT = 8;
@@ -47,16 +56,16 @@ async function pickMagic(pool: string[], count: number, wanted: (i: SrdItem) => 
   return picked.slice(0, count).map((i) => entry(i.key, 1));
 }
 
-export async function buildInventory(preset: PresetId, ruleset: Ruleset, forgeMagic: boolean): Promise<StockEntry[]> {
-  switch (preset) {
+export async function buildInventory(stock: Stock, ruleset: Ruleset, forgeMagic: boolean): Promise<StockEntry[]> {
+  switch (stock) {
     case 'blacksmith': {
       const goods = await ordinary(ruleset, ruleset === '2014' ? 'weapon' : 'weapons', 'armor', 'shields');
-      const stock = goods.map((k) => entry(k));
-      if (!forgeMagic) return stock;
+      const plain = goods.map((k) => entry(k));
+      if (!forgeMagic) return plain;
       // 2014 lists magic arms inside the weapon and armor categories; 2024 only in the full magic list.
       const pool = ruleset === '2014' ? (await categories(ruleset, 'weapon', 'armor')).filter(isMagic) : await fetchMagicIndex(ruleset);
       const isArms = (i: SrdItem) => i.isArms && !/^common/i.test(i.rarity ?? '');
-      return [...(await pickMagic(pool, FORGE_MAGIC_COUNT, isArms)), ...stock];
+      return [...(await pickMagic(pool, FORGE_MAGIC_COUNT, isArms)), ...plain];
     }
     case 'apothecary': {
       const gear = (await ordinary(ruleset, 'adventuring-gear', 'tools')).filter((k) => REMEDIES.test(k));

@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Plus } from 'lucide-react';
 import { fetchItem } from '../api/dnd5eClient';
-import { buildInventory, PRESETS, presetLabel } from '../api/presets';
+import { buildInventory, PRESETS, presetLabel, stockOf } from '../api/presets';
 import { notifyError, send } from '../obr/commands';
 import { useStore } from '../obr/useObrSync';
 import { changesFor, loadPriceList } from '../priceList';
@@ -27,12 +28,15 @@ export function ShopPresets() {
   // Before the first stall there is nothing in the room to hold the choice
   const [firstRuleset, setFirstRuleset] = useState<Ruleset>('2024');
   const [forgeMagic, setForgeMagic] = useState(false);
+  const sells = stockOf(shop.preset);
   const ruleset = shop.preset ? shop.ruleset : firstRuleset;
 
   async function stock(preset: PresetId, rules = ruleset, magic = forgeMagic) {
     setBusy(preset);
     try {
-      const inventory = await withMyPrices(await buildInventory(preset, rules, magic));
+      const kind = stockOf(preset);
+      if (!kind) throw new Error('This merchant has left town. Choose another one.');
+      const inventory = await withMyPrices(await buildInventory(kind, rules, magic));
       await send({ type: 'stock', preset, name: presetLabel(preset), ruleset: rules, inventory });
     } catch (e) {
       notifyError(e instanceof TypeError ? new Error("The item library can't be reached. Check your connection and try again.") : e);
@@ -77,8 +81,11 @@ export function ShopPresets() {
             {busy === p.id ? 'Stocking…' : p.label}
           </button>
         ))}
+        <a className="btn btn-plain border-dashed !text-pewter" href={`${import.meta.env.BASE_URL}new-merchant.html`} target="_blank" rel="noreferrer">
+          <Plus size={14} /> Add a merchant
+        </a>
       </div>
-      {shop.preset === 'blacksmith' && (
+      {sells === 'blacksmith' && (
         <label className="mt-3 flex items-center gap-2 text-[13px]">
           <input
             type="checkbox"
@@ -87,18 +94,18 @@ export function ShopPresets() {
             disabled={busy !== null}
             onChange={(e) => {
               setForgeMagic(e.target.checked);
-              void stock('blacksmith', ruleset, e.target.checked);
+              void stock(shop.preset!, ruleset, e.target.checked);
             }}
           />
           Stock magic arms (Uncommon and up)
         </label>
       )}
-      {(shop.preset === 'arcane' || (shop.preset === 'blacksmith' && forgeMagic)) && (
+      {(sells === 'arcane' || (sells === 'blacksmith' && forgeMagic)) && (
         <button className="btn btn-plain mt-3" disabled={busy !== null} onClick={() => void stock(shop.preset!)}>
           Reroll magic items
         </button>
       )}
-      {shop.preset === 'stables' && ruleset === '2024' && (
+      {sells === 'stables' && ruleset === '2024' && (
         <p className="mt-3 text-xs text-pewter">The 2024 item data has no mounts or tack, so this stall sells the 2014 versions.</p>
       )}
       {shop.inventory.some((e) => e.pinned) && <p className="mt-3 text-xs text-pewter">Pinned items stay when you restock or switch merchants.</p>}

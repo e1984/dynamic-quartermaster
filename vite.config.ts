@@ -3,21 +3,25 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { importMerchants } from './scripts/import-merchants';
 
 // Set BASE_PATH when hosting under a sub-path, e.g. BASE_PATH=/dynamic-quartermaster/ for GitHub Pages.
 const base = process.env.BASE_PATH ?? '/';
 
 /** Artwork present in public/assets, so the UI can fall back cleanly for anything missing. */
 const assets = resolve(__dirname, 'public/assets');
-const art = existsSync(assets)
-  ? readdirSync(assets, { recursive: true }).map(String).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.webp') && !f.startsWith('thumb/'))
+const listArt = () => existsSync(assets)
+  ? readdirSync(assets, { recursive: true }).map(String).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.webp') && !/^(thumb|title)\//.test(f))
   : [];
 
 let outDir = 'dist';
 
+// Unpacks merchants/*.json into public/ before the artwork is listed
+const merchants = await importMerchants(__dirname);
+
 export default defineConfig({
   base,
-  define: { __ART__: JSON.stringify(art) },
+  define: { __ART__: JSON.stringify(listArt()), __MERCHANTS__: JSON.stringify(merchants) },
   plugins: [
     react(),
     tailwindcss(),
@@ -43,6 +47,6 @@ export default defineConfig({
   // Owlbear Rodeo loads the extension from another origin.
   server: { cors: true },
   preview: { cors: true },
-  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), background: resolve(__dirname, 'background.html') } } },
+  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), background: resolve(__dirname, 'background.html'), merchant: resolve(__dirname, 'new-merchant.html') } } },
   test: { include: ['test/**/*.test.ts'] },
 });

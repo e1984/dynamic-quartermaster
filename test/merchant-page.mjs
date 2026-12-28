@@ -1,0 +1,131 @@
+/**
+ * Publishes a merchant from the "Add a merchant" page to a stand-in GitHub, builds the extension with it, and stocks its stall.
+ * Usage: node test/merchant-page.mjs   (builds by itself; needs the network for item data)
+ */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import sharp from 'sharp';
+import { preview } from 'vite';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const root = resolve(import.meta.dirname, '..');
+const file = `${root}/merchants/m-zztestmoth.json`;
+assert.ok(!existsSync(file));
+const build = () => execFileSync('npx', ['vite', 'build', '--logLevel', 'error'], { cwd: root, stdio: 'inherit' });
+const step = (s) => console.log('✓', s);
+const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
+const art = async (name, w, h) => ({ name, mimeType: 'image/png', buffer: await sharp(`${root}/public/assets/${name}`).resize(w, h).modulate({ hue: 140 }).png().toBuffer() });
+const png = (name, w, h) => sharp({ create: { width: w, height: h, channels: 3, background: '#357' } }).png().toBuffer().then((buffer) => ({ name, mimeType: 'image/png', buffer }));
+
+build();
+const ext = await preview({ root, preview: { port: 4801, strictPort: true }, logLevel: 'error' });
+const host = createServer((_, res) => res.setHeader('content-type', 'text/html').end(readFileSync(`${root}/test/host.html`))).listen(4802);
+const browser = await chromium.launch(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost' } } : {});
+const errors = [];
+try {
+  const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+  let saved = null, live = [], calls = [];
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+  await context.route('https://api.github.com/**', (r) => {
+    const q = r.request();
+    if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    calls.push(`${q.method()} ${new URL(q.url()).pathname}`);
+    if (q.headers().authorization !== 'Bearer good-key') return r.fulfill({ status: 401, headers: cors, json: {} });
+    if (q.method() === 'GET') return r.fulfill({ headers: cors, json: saved ? [{ name: 'm-zztestmoth.json', sha: 'abc' }] : [{ name: 'README.md', sha: 'x' }] });
+    saved = q.postDataJSON();
+    live = [JSON.parse(Buffer.from(saved.content, 'base64').toString())].map(({ images, format, ...m }) => m);
+    return r.fulfill({ status: 201, headers: cors, json: {} });
+  });
+  await context.route('**/merchants.json?*', (r) => r.fulfill({ json: live }));
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
+  await page.goto('http://localhost:4801/new-merchant.html');
+  const publish = page.getByRole('button', { name: /^(Publish|Replace) merchant$/ });
+  assert.ok(await publish.isDisabled());
+  await page.getByLabel('Shop name').fill('ZZ Test & Möth');
+  await page.getByLabel('What they sell').selectOption('arcane');
+  await page.getByLabel('Line under the name').fill('Lamps, lichen and “lost” things');
+  await page.getByLabel('Add Stall picture').setInputFiles([await art('stall-front/stall-front-arcane-c.webp', 1600, 900), await png('square.png', 500, 500)]);
+  await page.getByText(/Edges were cropped.*may look soft/).waitFor();
+  await page.getByLabel('Add Merchant picture').setInputFiles([await art('portrait/portrait-apothecary-b.webp', 1024, 1024)]);
+  await page.getByLabel('Add Stall on the map picture').setInputFiles([await png('box.png', 900, 600)]);
+  await page.getByText(/will show as a box/).waitFor();
+  await page.getByRole('button', { name: 'Remove Stall on the map version 1' }).click();
+  await page.getByLabel('Add Stall on the map picture').setInputFiles([await art('stall-map/stall-map-arcane.webp', 900, 600)]);
+  await page.getByAltText('Stall on the map version 1').waitFor();
+  assert.equal(await page.getByText(/will show as a box/).count(), 0);
+  await page.getByLabel('Add Merchant picture').setInputFiles([{ name: 'notes.png', mimeType: 'image/png', buffer: Buffer.from('nope') }]);
+  await page.getByText(/notes\.png: That file isn't a picture/).waitFor();
+  await shot(page, 'merchant-page');
+  step('the page fits, crops and warns about artwork');
+
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save merchant file' }).click()]);
+  assert.equal(dl.suggestedFilename(), 'm-zztestmoth.json');
+  await page.getByLabel('GitHub key').fill('bad-key');
+  await publish.click();
+  await page.getByText("GitHub doesn't accept that key").waitFor();
+  assert.equal(await page.evaluate(() => localStorage.length), 0);
+  await page.getByLabel('GitHub key').fill('good-key');
+  await publish.click();
+  await page.getByText(/is live\. Reload/).waitFor({ timeout: 20000 });
+  assert.equal(await page.evaluate(() => localStorage.length), 0);
+  assert.equal(saved.message, 'Add merchant: ZZ Test & Möth');
+  assert.equal(saved.sha, undefined);
+  assert.equal(calls.at(-1), 'PUT /repos/e1984/dynamic-quartermaster/contents/merchants/m-zztestmoth.json');
+  await page.setViewportSize({ width: 390, height: 800 });
+  await shot(page, 'merchant-page-phone');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a phone');
+  step('publishing saves to GitHub, waits until it is live, and keeps the key only when asked');
+
+  const json = Buffer.from(saved.content, 'base64').toString();
+  await context.route('https://raw.githubusercontent.com/**', (r) => r.fulfill({ headers: cors, contentType: 'text/plain', body: json }));
+  await page.reload();
+  await page.getByLabel('Start from').selectOption('m-zztestmoth');
+  await page.getByAltText('Stall version 2').waitFor();
+  assert.equal(await page.getByLabel('Shop name').inputValue(), 'ZZ Test & Möth');
+  await page.getByLabel('GitHub key').fill('good-key');
+  await page.getByLabel('Remember it').check();
+  await publish.click();
+  await page.getByText(/is live\. Reload/).waitFor({ timeout: 20000 });
+  assert.equal(saved.sha, 'abc');
+  assert.equal(await page.evaluate(() => localStorage.length), 1);
+  await page.getByLabel('Remember it').uncheck();
+  assert.equal(await page.evaluate(() => localStorage.length), 0);
+  step('a published merchant can be opened and replaced');
+
+  writeFileSync(file, json);
+  build();
+  const room = await context.newPage();
+  room.on('pageerror', (e) => errors.push(String(e)));
+  await room.setViewportSize({ width: 1300, height: 660 });
+  await room.goto('http://localhost:4802/?ext=http://localhost:4801');
+  const gm = room.frameLocator('iframe[name="gm-pop"]');
+  await gm.getByRole('button', { name: 'ZZ Test & Möth' }).click();
+  await gm.getByRole('heading', { name: 'ZZ Test & Möth' }).waitFor({ timeout: 40000 });
+  await gm.getByRole('button', { name: 'Reroll magic items' }).waitFor();
+  await gm.getByRole('button', { name: 'Place stall on map' }).click();
+  await room.waitForFunction(() => window.room.items[0]?.image?.url.endsWith('stall-map-m-zztestmoth.webp'));
+  const pictures = await gm.locator('header img').evaluateAll((l) => l.map((i) => [i.src.split('/').at(-1), i.naturalWidth]));
+  assert.deepEqual(pictures, [['stall-front-m-zztestmoth.webp', 1600], ['portrait-m-zztestmoth.webp', 1024]]);
+  await gm.getByRole('button', { name: 'Customize look' }).click();
+  await gm.getByRole('button', { name: 'Stall version 2' }).click();
+  await gm.getByRole('button', { name: 'Close', exact: true }).click();
+  await shot(room, 'merchant-room');
+  step('after the build, the merchant stocks, shows its art and can be customized');
+  assert.deepEqual(errors, []);
+} catch (e) {
+  console.error(e, errors);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+  host.close();
+  await ext.close();
+  rmSync(file, { force: true });
+  build(); // Leave no trace of the test merchant
+}
+process.exit();
