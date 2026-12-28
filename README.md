@@ -64,6 +64,10 @@ Open **Add a merchant** next to the merchant buttons, or go to <https://e1984.gi
 
 Upload a zip of pictures to [`art/`](art/README.md). The build unpacks it (`scripts/import-zips.ts`).
 
+## Animated artwork
+
+Animated GIF and WebP files work on the Add a merchant page and in zips. Every picture keeps a still version. `scripts/moving.ts` adds a moving one in `assets/moving/`: animated WebP for the panel, GIF at 150 px per square for the map. Animations over 4 MB after converting stay still, as do item cards. People whose device asks for reduced motion see the still pictures in the panel.
+
 ## Item cards
 
 A dropped card is a local item that only the person who dropped it can see. **Show everyone** turns it into an ordinary item on the map. A private card is gone after a reload.

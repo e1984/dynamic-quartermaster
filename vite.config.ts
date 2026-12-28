@@ -12,8 +12,9 @@ const base = process.env.BASE_PATH ?? '/';
 /** Artwork present in public/assets, so the UI can fall back cleanly for anything missing. */
 const assets = resolve(__dirname, 'public/assets');
 const listArt = () => existsSync(assets)
-  ? readdirSync(assets, { recursive: true }).map(String).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.webp') && !/^(thumb|title)\//.test(f))
+  ? readdirSync(assets, { recursive: true }).map(String).map((f) => f.replaceAll('\\', '/')).filter((f) => /\.(webp|gif)$/.test(f) && !/^(thumb|title)\//.test(f))
   : [];
+const isMoving = (f: string) => f.startsWith('moving/');
 
 /** Pages run only their own scripts and talk only to these places, so injected code couldn't run or send a saved key elsewhere. */
 const POLICY = [
@@ -34,9 +35,11 @@ const merchants = await importMerchants(__dirname);
 // Pictures from art/*.zip go straight into the build, not into public/, where they would look like changes to commit
 const zipped = process.env.VITEST ? new Map<string, Buffer>() : (await importZips(__dirname)).files;
 
+const art = [...new Set([...listArt(), ...[...zipped.keys()].filter((f) => !f.startsWith('thumb/'))])];
+
 export default defineConfig({
   base,
-  define: { __ART__: JSON.stringify([...new Set([...listArt(), ...[...zipped.keys()].filter((f) => !f.startsWith('thumb/'))])]), __MERCHANTS__: JSON.stringify(merchants) },
+  define: { __ART__: JSON.stringify(art.filter((f) => !isMoving(f))), __MOVING__: JSON.stringify(art.filter(isMoving)), __MERCHANTS__: JSON.stringify(merchants) },
   plugins: [
     react(),
     tailwindcss(),

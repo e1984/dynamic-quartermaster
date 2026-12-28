@@ -1,5 +1,5 @@
 import OBR, { buildImage, buildLabel, isImage } from '@owlbear-rodeo/sdk';
-import { chosenName, chosenUrl, STALL_DPI, stallSize } from '../art';
+import { chosenName, chosenUrl, movingUrl, STALL_DPI, stallSize } from '../art';
 import { isStallShown, STALL_KEY } from '../state';
 import type { PresetId, ShopState } from '../types/quartermaster';
 
@@ -12,6 +12,12 @@ function stallPicture(shop: ShopState, preset: PresetId) {
   const url = chosenUrl(shop, 'map', preset);
   if (!url) return null;
   const size = stallSize(chosenName(shop, 'map', preset)!);
+  const moving = movingUrl(shop, 'map', preset);
+  if (moving) {
+    // Moving stalls are half the size in pixels, so half the pixels per square
+    const [width, height] = [size.width / 2, size.height / 2];
+    return { image: { width, height, url: moving, mime: 'image/gif' }, grid: { dpi: STALL_DPI / 2, offset: { x: width / 2, y: height / 2 } } };
+  }
   return {
     image: { ...size, url, mime: 'image/webp' },
     grid: { dpi: STALL_DPI, offset: { x: size.width / 2, y: size.height / 2 } },

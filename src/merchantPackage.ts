@@ -29,6 +29,8 @@ export const STOCKS: Record<Stock, string> = {
   arcane: 'Foci and a random magic haul',
 };
 export const MAX_VERSIONS = 6;
+/** GitHub's upload page takes files up to 25 MB */
+export const PACKAGE_LIMIT = 24_000_000;
 export const NAME_LIMIT = 40;
 export const BLURB_LIMIT = 60;
 
@@ -40,7 +42,7 @@ export function merchantId(name: string): string | null {
 /** First picture "m-moth", then "m-moth-a", "m-moth-b"... */
 export const versionName = (id: string, i: number) => (i === 0 ? id : `${id}-${String.fromCharCode(96 + i)}`);
 
-export const DATA_URL = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+=*)$/;
+export const DATA_URL = /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/]+=*)$/;
 
 /** Returns the package, or throws with the reason it can't be used. */
 export function checkPackage(raw: unknown): MerchantPackage {

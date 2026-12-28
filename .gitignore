@@ -3,3 +3,4 @@ dist
 # Unpacked from merchants/ by the build
 public/merchants.json
 public/assets/**/*-m-*.webp
+public/assets/**/*-m-*.gif

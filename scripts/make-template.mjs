@@ -44,6 +44,8 @@ GOOD TO KNOW
 - The shop shows only the top middle of the merchant, so keep the face inside the box.
 - Leave out words and prices: they are hard to read at small sizes.
 - Other sizes work, but are cropped or shrunk to fit.
+- Pictures can move: export an animated GIF or WebP up to 8 MB, 2 to 4 seconds long,
+  that loops smoothly. On the map, animations lose soft shadows and glows.
 - Any picture you skip uses the built-in artwork.
 
 WHEN YOU'RE DONE

@@ -14,7 +14,12 @@ Name each picture for the merchant it belongs to, with the next free letter:
 
 Merchants: `blacksmith`, `apothecary`, `general-store`, `stables`, `arcane`. Letters run from `a` to `z`.
 
-- Folders inside the zip don't matter. PNG, JPEG and WebP all work. Other sizes are cropped or shrunk to fit.
+- Folders inside the zip don't matter. PNG, JPEG, WebP and GIF all work. Other sizes are cropped or shrunk to fit.
+- **Animated GIF and WebP files move** in the shop and on the map. Item cards stay still.
+  - Aim for 2 to 4 seconds that loop smoothly, at 800 × 450 for a stall, 512 × 512 for a merchant and 450 × 300 for a map stall (stables 600 × 450).
+  - One that is still over 4 MB after converting is shown as a still picture instead.
+  - On the map, animations have hard edges: soft shadows and glows turn solid or vanish.
+  - The first frame is the thumbnail, and what people see if their device is set to reduce motion.
 - A name that is already used **replaces** that picture.
 - GitHub's upload page takes files up to 25 MB, so split a bigger batch into several zips.
 - Keep the zip here. Deleting it removes its pictures from the shop.

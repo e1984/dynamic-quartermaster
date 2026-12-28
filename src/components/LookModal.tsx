@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { choices, chosenName, chosenUrl, slotOf, standardName, thumbUrl, type Family } from '../art';
+import { choices, chosenName, chosenUrl, moves, movingUrl, slotOf, standardName, thumbUrl, type Family } from '../art';
 import { presetLabel } from '../api/presets';
 import { notifyError, send } from '../obr/commands';
 import { useStore } from '../obr/useObrSync';
 import type { PresetId } from '../types/quartermaster';
-import { LookPreview } from './ShopHeader';
+import { Art, LookPreview } from './ShopHeader';
 
 const TABS: { id: Family; label: string; shape: string }[] = [
   { id: 'front', label: 'Stall', shape: 'aspect-video' },
@@ -32,12 +32,13 @@ export function LookModal({ preset, onClose }: { preset: PresetId; onClose: () =
       {names.map((name, i) => (
         <button
           key={name}
-          aria-label={describe(name, i)}
+          aria-label={`${describe(name, i)}${moves(family, name) ? ', animated' : ''}`}
           aria-pressed={name === current}
           onClick={() => void pick(name)}
-          className={`overflow-hidden rounded-md border-2 bg-walnut ${name === current ? 'border-brass' : 'border-transparent hover:border-cream/30'}`}
+          className={`relative overflow-hidden rounded-md border-2 bg-walnut ${name === current ? 'border-brass' : 'border-transparent hover:border-cream/30'}`}
         >
           <img src={thumbUrl(family, name)} alt="" loading="lazy" className={`w-full object-contain ${shape}`} />
+          {moves(family, name) && <span className="absolute bottom-1 right-1 rounded bg-espresso/85 px-1.5 py-0.5 text-[10px] font-medium text-cream">Animated</span>}
         </button>
       ))}
     </div>
@@ -60,7 +61,7 @@ export function LookModal({ preset, onClose }: { preset: PresetId; onClose: () =
           <LookPreview shop={shop} preset={preset} />
         ) : (
           <div className="flex aspect-video items-center justify-center rounded-lg bg-walnut p-2">
-            {current !== null && <img src={chosenUrl(shop, family, preset)!} alt={`Current choice: ${label}`} className="max-h-full max-w-full rounded" />}
+            {current !== null && <Art src={chosenUrl(shop, family, preset)!} moving={movingUrl(shop, family, preset)} alt={`Current choice: ${label}`} className="max-h-full max-w-full rounded" />}
           </div>
         )}
       </div>

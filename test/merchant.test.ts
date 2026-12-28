@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { importMerchants } from '../scripts/import-merchants';
-import { checkPackage, merchantId, versionName, type MerchantPackage } from '../src/merchantPackage';
+import { checkPackage, DATA_URL, merchantId, versionName, type MerchantPackage } from '../src/merchantPackage';
 
 const root = mkdtempSync(join(tmpdir(), 'merchants-'));
 afterAll(() => rmSync(root, { recursive: true }));
@@ -29,6 +29,9 @@ describe('added merchants', () => {
     for (const bad of [null, {}, { ...m, id: 'm-../x' }, { ...m, name: 'Other' }, { ...m, stock: 'toString' }, { ...m, images: { front: [], portrait: [], map: [] } }, { ...m, images: { ...m.images, map: ['https://example.com/x.png'] } }]) {
       expect(() => checkPackage(bad)).toThrow();
     }
+  });
+  it('can hold a big animation', () => {
+    expect(DATA_URL.test(`data:image/gif;base64,${'R0lG'.repeat(2_700_000)}`)).toBe(true);
   });
   it('unpack into artwork; bad files are skipped and removed merchants disappear', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

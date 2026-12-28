@@ -35,6 +35,18 @@ export function chosenUrl(shop: Pick<ShopState, 'look'>, family: Family, preset:
   return name === null ? null : url(fileOf(family, name));
 }
 
+/** The animated version of the picture in use, if it has one. GIF on the map, WebP in the panel. */
+export function movingUrl(shop: Pick<ShopState, 'look'>, family: Family, preset: PresetId): string | null {
+  const name = chosenName(shop, family, preset);
+  const file = name !== null && movingFile(family, name);
+  return file ? url(file) : null;
+}
+const movingFile = (family: Family, name: string) => {
+  const stem = `moving/${FAMILIES[family].path}${name}.`;
+  return __MOVING__.find((f) => f === `${stem}webp` || f === `${stem}gif`);
+};
+export const moves = (family: Family, name: string) => movingFile(family, name) !== undefined;
+
 export const thumbUrl = (family: Family, name: string) => url(`thumb/${fileOf(family, name)}`);
 
 /** Everything the GM can choose from: this stall's own versions, then the rest of the family. */

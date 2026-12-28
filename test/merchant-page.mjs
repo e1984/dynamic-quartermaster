@@ -20,6 +20,10 @@ const step = (s) => console.log('✓', s);
 const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
 const art = async (name, w, h) => ({ name, mimeType: 'image/png', buffer: await sharp(`${root}/public/assets/${name}`).resize(w, h).modulate({ hue: 140 }).png().toBuffer() });
 const png = (name, w, h) => sharp({ create: { width: w, height: h, channels: 3, background: '#357' } }).png().toBuffer().then((buffer) => ({ name, mimeType: 'image/png', buffer }));
+const gif = async (name, w, h) => {
+  const frames = await Promise.all([0, 60, 120, 180].map((hue) => sharp(`${root}/public/assets/${name}`).resize(w, h).modulate({ hue }).png().toBuffer()));
+  return { name: name.replace('.webp', '.gif'), mimeType: 'image/gif', buffer: await sharp(frames, { join: { animated: true } }).gif({ delay: [150, 150, 150, 150] }).toBuffer() };
+};
 
 build();
 const ext = await preview({ root, preview: { port: 4801, strictPort: true }, logLevel: 'error' });
@@ -50,13 +54,14 @@ try {
   await page.getByLabel('Shop name').fill('ZZ Test & Möth');
   await page.getByLabel('What they sell').selectOption('arcane');
   await page.getByLabel('Line under the name').fill('Lamps, lichen and “lost” things');
-  await page.getByLabel('Add Stall picture').setInputFiles([await art('stall-front/stall-front-arcane-c.webp', 1600, 900), await png('square.png', 500, 500)]);
+  await page.getByLabel('Add Stall picture').setInputFiles([await gif('stall-front/stall-front-arcane-c.webp', 800, 450), await png('square.png', 500, 500)]);
+  await page.getByText('Shown first. Animated.', { exact: true }).waitFor();
   await page.getByText(/Edges were cropped.*may look soft/).waitFor();
   await page.getByLabel('Add Merchant picture').setInputFiles([await art('portrait/portrait-apothecary-b.webp', 1024, 1024)]);
   await page.getByLabel('Add Stall on the map picture').setInputFiles([await png('box.png', 900, 600)]);
   await page.getByText(/will show as a box/).waitFor();
   await page.getByRole('button', { name: 'Remove Stall on the map version 1' }).click();
-  await page.getByLabel('Add Stall on the map picture').setInputFiles([await art('stall-map/stall-map-arcane.webp', 900, 600)]);
+  await page.getByLabel('Add Stall on the map picture').setInputFiles([await gif('stall-map/stall-map-arcane.webp', 450, 300)]);
   await page.getByAltText('Stall on the map version 1').waitFor();
   assert.equal(await page.getByText(/will show as a box/).count(), 0);
   await page.getByLabel('Add Merchant picture').setInputFiles([{ name: 'notes.png', mimeType: 'image/png', buffer: Buffer.from('nope') }]);
@@ -109,14 +114,26 @@ try {
   await gm.getByRole('heading', { name: 'ZZ Test & Möth' }).waitFor({ timeout: 40000 });
   await gm.getByRole('button', { name: 'Reroll magic items' }).waitFor();
   await gm.getByRole('button', { name: 'Place stall on map' }).click();
-  await room.waitForFunction(() => window.room.items[0]?.image?.url.endsWith('stall-map-m-zztestmoth.webp'));
-  const pictures = await gm.locator('header img').evaluateAll((l) => l.map((i) => [i.src.split('/').at(-1), i.naturalWidth]));
-  assert.deepEqual(pictures, [['stall-front-m-zztestmoth.webp', 1600], ['portrait-m-zztestmoth.webp', 1024]]);
+  await room.waitForFunction(() => window.room.items[0]?.image?.url.endsWith('moving/stall-map/stall-map-m-zztestmoth.gif'));
+  const { image, grid } = await room.evaluate(() => window.room.items[0]);
+  assert.deepEqual([image.mime, image.width, image.height, grid.dpi, grid.offset], ['image/gif', 450, 300, 150, { x: 225, y: 150 }]);
+  const look = () => gm.locator('header img').evaluateAll((l) => l.map((i) => [i.currentSrc.split('/assets/')[1], i.naturalWidth]));
+  assert.deepEqual(await look(), [['moving/stall-front/stall-front-m-zztestmoth.webp', 800], ['portrait/portrait-m-zztestmoth.webp', 1024]]);
+  const banner = gm.locator('header img').first();
+  const seen = new Set();
+  for (let i = 0; i < 8 && seen.size < 2; i++) { seen.add((await banner.screenshot()).toString('base64')); await room.waitForTimeout(130); }
+  assert.ok(seen.size > 1, 'the banner moves');
+  await room.emulateMedia({ reducedMotion: 'reduce' });
+  await room.waitForTimeout(500);
+  assert.deepEqual((await look())[0], ['stall-front/stall-front-m-zztestmoth.webp', 1600]);
+  await room.emulateMedia({ reducedMotion: 'no-preference' });
   await gm.getByRole('button', { name: 'Customize look' }).click();
+  await gm.getByRole('button', { name: 'Stall version 1, animated' }).waitFor();
+  await shot(room, 'animated-look');
   await gm.getByRole('button', { name: 'Stall version 2' }).click();
   await gm.getByRole('button', { name: 'Close', exact: true }).click();
   await shot(room, 'merchant-room');
-  step('after the build, the merchant stocks, shows its art and can be customized');
+  step('after the build, the merchant stocks, shows its art, moves (unless motion is turned off) and can be customized');
   assert.deepEqual(errors, []);
 } catch (e) {
   console.error(e, errors);

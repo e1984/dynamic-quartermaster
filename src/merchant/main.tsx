@@ -9,7 +9,7 @@ import '../index.css';
 import { Face } from '../components/ShopHeader';
 import { download } from '../download';
 import {
-  BLURB_LIMIT, checkPackage, MAX_VERSIONS, merchantId, NAME_LIMIT, SLOT_IDS, SLOTS, STOCKS,
+  BLURB_LIMIT, checkPackage, MAX_VERSIONS, merchantId, NAME_LIMIT, PACKAGE_LIMIT, SLOT_IDS, SLOTS, STOCKS,
   type MerchantPackage, type PublishedMerchant, type Slot,
 } from '../merchantPackage';
 import type { Stock } from '../types/quartermaster';
@@ -55,6 +55,7 @@ function Page() {
 
   const id = merchantId(name);
   const missing = [!id && 'a name with at least two letters or numbers', !SLOT_IDS.some((s) => pictures[s].length) && 'at least one picture'].filter(Boolean).join(' and ');
+  const tooBig = SLOT_IDS.flatMap((s) => pictures[s]).reduce((n, p) => n + p.url.length, 0) > PACKAGE_LIMIT;
   const existing = others.find((o) => o.id === id);
   const busy = status.kind === 'saving' || status.kind === 'waiting';
 
@@ -93,7 +94,7 @@ function Page() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (missing || busy) return;
+    if (missing || tooBig || busy) return;
     setStatus({ kind: 'saving' });
     try {
       const m = build();
@@ -170,7 +171,7 @@ function Page() {
           </Step>
 
           <Step n={2} title="Artwork">
-            <p className="mb-5 max-w-[60ch] text-pewter">Add several versions of a picture and the GM can switch between them. Leave one out and the built-in art for these goods is used.</p>
+            <p className="mb-5 max-w-[60ch] text-pewter">Add several versions of a picture and the GM can switch between them. Leave one out and the built-in art for these goods is used. Animated GIF and WebP files up to 8 MB work too.</p>
             <div className="space-y-6">
               {SLOT_IDS.map((slot) => {
                 const { label, width, height } = SLOTS[slot];
@@ -182,7 +183,7 @@ function Page() {
                       {pictures[slot].map((p, i) => (
                         <figure key={i} className="w-36">
                           <div className="relative">
-                            <img src={p.url} alt={`${label} version ${i + 1}`} style={{ aspectRatio: width / height }} className={`w-full rounded-md ${slot === 'map' ? 'checker' : 'bg-walnut'}`} />
+                            <img src={p.url} alt={`${label} version ${i + 1}`} style={{ aspectRatio: width / height }} className={`w-full rounded-md ${slot === 'map' ? 'checker object-contain' : 'bg-walnut object-cover'}`} />
                             <button type="button" className="absolute right-1 top-1 rounded-full bg-espresso/85 p-1 hover:bg-crimson" aria-label={`Remove ${label} version ${i + 1}`} onClick={() => setPictures((all) => ({ ...all, [slot]: all[slot].filter((_, j) => j !== i) }))}><X size={14} /></button>
                           </div>
                           <figcaption className="mt-1 text-xs text-pewter">{i === 0 ? 'Shown first. ' : ''}{p.notes.join(' ')}</figcaption>
@@ -192,7 +193,7 @@ function Page() {
                         <label className="flex h-24 w-36 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-cream/25 text-pewter focus-within:outline-2 focus-within:outline-brass hover:border-brass hover:text-cream">
                           <ImagePlus size={18} />{pictures[slot].length ? 'Another version' : 'Choose picture'}
                           <input
-                            type="file" multiple accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label={`Add ${label} picture`}
+                            type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" aria-label={`Add ${label} picture`}
                             onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; void add(slot, files); }}
                           />
                         </label>
@@ -225,10 +226,10 @@ function Page() {
               <p className="mt-2 text-pewter">The key goes only to GitHub. Treat it like a password: anyone who has it can change this repository.</p>
             </details>
             {existing && !busy && status.kind !== 'live' && <p className="mt-4 text-brass">{existing.name} is already published. Publishing now replaces it.</p>}
-            <button className="btn btn-brass mt-5 !px-5 !py-2.5 !text-sm" disabled={!!missing || !key.trim() || busy}>
+            <button className="btn btn-brass mt-5 !px-5 !py-2.5 !text-sm" disabled={!!missing || tooBig || !key.trim() || busy}>
               {status.kind === 'saving' ? 'Saving to GitHub…' : status.kind === 'waiting' ? 'Going live…' : existing ? 'Replace merchant' : 'Publish merchant'}
             </button>
-            <p className="mt-2 text-pewter">{missing ? `Still needs ${missing}.` : !key.trim() && status.kind === 'idle' ? 'Paste a key to publish, or use the file below.' : ''}</p>
+            <p className="mt-2 text-pewter">{missing ? `Still needs ${missing}.` : tooBig ? 'The pictures are too big together for GitHub. Remove a version, or use smaller animations.' : !key.trim() && status.kind === 'idle' ? 'Paste a key to publish, or use the file below.' : ''}</p>
             <div role="status" className="mt-2 max-w-[60ch] leading-relaxed">
               {status.kind === 'waiting' && <p>Saved. {status.name} goes live in about two minutes. You can close this page.</p>}
               {status.kind === 'live' && <p className="text-sage-light">{status.name} is live. Reload your Owlbear room to see it under “Choose a merchant”.</p>}
@@ -238,7 +239,7 @@ function Page() {
 
             <div className="mt-6 max-w-[60ch] leading-relaxed text-pewter">
               <p className="mb-2">No key? Save the merchant as a file, then drop it on <a className={link} href={UPLOAD_PAGE} target="_blank" rel="noreferrer">GitHub’s upload page</a> and commit it.</p>
-              <button type="button" className="btn btn-plain" disabled={!!missing} onClick={() => { const m = build(); download(`${m.id}.json`, 'application/json', toFile(m)); }}><Download size={15} /> Save merchant file</button>
+              <button type="button" className="btn btn-plain" disabled={!!missing || tooBig} onClick={() => { const m = build(); download(`${m.id}.json`, 'application/json', toFile(m)); }}><Download size={15} /> Save merchant file</button>
             </div>
           </Step>
         </div>
