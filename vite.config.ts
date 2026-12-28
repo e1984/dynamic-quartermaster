@@ -35,7 +35,9 @@ const merchants = await importMerchants(__dirname);
 // Pictures from art/*.zip go straight into the build, not into public/, where they would look like changes to commit
 const zipped = process.env.VITEST ? new Map<string, Buffer>() : (await importZips(__dirname)).files;
 
-const art = [...new Set([...listArt(), ...[...zipped.keys()].filter((f) => !f.startsWith('thumb/'))])];
+// A zipped picture that replaces one also retires its old animation
+const retired = (f: string) => isMoving(f) && zipped.has(f.slice('moving/'.length).replace(/\.\w+$/, '.webp'));
+const art = [...new Set([...listArt().filter((f) => !retired(f)), ...[...zipped.keys()].filter((f) => !f.startsWith('thumb/'))])];
 
 export default defineConfig({
   base,

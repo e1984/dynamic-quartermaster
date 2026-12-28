@@ -4,7 +4,7 @@
  * Each picture can have extra versions: stall-front-blacksmith.png, stall-front-blacksmith-a.png, -b, -c ...
  * Partial packages are fine: whatever is there and correct gets imported.
  */
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import sharp from 'sharp';
 
@@ -48,6 +48,7 @@ async function importOne(name, width, height, transparent) {
 
   if (name.startsWith('store/')) await save(image.jpeg({ quality: 88 }), `${name}.jpg`); // The store page wants a plain JPEG
   else {
+    for (const type of ['webp', 'gif']) rmSync(`${to}/moving/${name}.${type}`, { force: true }); // Shows the old picture
     await save(image.clone().webp({ quality: 84, alphaQuality: 95 }), `${name}.webp`);
     await save(image.clone().resize({ width: 240 }).webp({ quality: 78 }), `thumb/${name}.webp`);
   }
