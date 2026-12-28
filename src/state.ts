@@ -1,7 +1,7 @@
 import { applyModifier } from './pricing';
 import type { Command, LootEntry, PresetId, ShopState, StockEntry } from './types/quartermaster';
 
-export const NAMESPACE = 'com.yourstudio.quartermaster';
+export const NAMESPACE = 'io.github.e1984.quartermaster';
 export const SHOP_KEY = `${NAMESPACE}/state`;
 export const LOOT_KEY = `${NAMESPACE}/loot`;
 export const STALL_KEY = `${NAMESPACE}/stall`;

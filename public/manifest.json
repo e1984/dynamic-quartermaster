@@ -2,7 +2,7 @@
   "name": "Dynamic Quartermaster",
   "version": "0.1.0",
   "manifest_version": 1,
-  "author": "Your Studio",
+  "author": "e1984",
   "homepage_url": "https://github.com/e1984/dynamic-quartermaster",
   "icon": "/icon.svg",
   "description": "One-click town shops, haggle pricing, and SRD item cards powered by the D&D 5e API.",

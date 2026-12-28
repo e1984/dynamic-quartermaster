@@ -13,15 +13,17 @@ In Owlbear Rodeo, add a custom extension with the link `http://localhost:5173/ma
 
 ## Publish it
 
-1. In `public/manifest.json`, set your author name. In `src/state.ts`, change `com.yourstudio.quartermaster` to a name you own. Do this before anyone uses it: changing it later orphans saved shops.
-2. Build. Set `BASE_PATH` if the site lives under a sub-path, as on GitHub Pages:
+Every push to `main` is tested, built and published to GitHub Pages by `.github/workflows/publish.yml`. Turn it on once under Settings → Pages → Source: **GitHub Actions**. Until then the workflow skips itself.
 
-   ```bash
-   BASE_PATH=/dynamic-quartermaster/ npm run build
-   ```
+The link to add in Owlbear Rodeo is:
 
-3. Host the `dist` folder on any HTTPS static host that allows cross-origin requests. Stalls on maps load their picture from there, so keep the address stable.
-4. Share the link to `manifest.json`.
+```text
+https://e1984.github.io/dynamic-quartermaster/manifest.json
+```
+
+Stalls on maps load their picture from this address, so renaming the repository breaks stalls already placed. Don't change the `io.github.e1984.quartermaster` ID in `src/state.ts` either: saved shops are stored under it.
+
+To host it elsewhere, run `npm run build` and upload `dist` to any HTTPS static host that allows cross-origin requests. Set `BASE_PATH` (for example `/shop/`) if it sits under a sub-path.
 
 ## Add the artwork
 

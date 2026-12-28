@@ -56,7 +56,7 @@ try {
   await page.goto('http://localhost:4802/?ext=http://localhost:4801');
   const [gm, p1, p2] = ['gm-pop', 'p1-pop', 'p2-pop'].map((n) => page.frameLocator(`iframe[name="${n}"]`));
   const room = (fn, arg) => page.evaluate(fn, arg);
-  const shop = () => room(() => window.room.metadata['com.yourstudio.quartermaster/state']);
+  const shop = () => room(() => window.room.metadata['io.github.e1984.quartermaster/state']);
   const btn = (f, name, exact = true) => f.getByRole('button', { name, exact });
   const toast = (who, text) => until(`toast "${text}" for ${who}`, () => room(([w, t]) => window.room.toasts.some((x) => x[0] === w && x[2].includes(t)), [who, text]));
   const loaded = (f) => until('items loaded', async () => (await f.getByRole('listitem').count()) > 0 && (await f.getByText('Stocking the shelves').count()) === 0, 30000);
@@ -94,7 +94,7 @@ try {
   await until('one refusal', () => room(() => window.room.toasts.some((t) => t[2].includes('last one'))));
   await until('one sale', () => room(() => window.room.toasts.some((t) => t[2] === "Added Longsword to the party's pack!")));
   await toast('Greta', 'bought Longsword');
-  assert.equal((await room(() => window.room.metadata['com.yourstudio.quartermaster/loot'])).length, 1);
+  assert.equal((await room(() => window.room.metadata['io.github.e1984.quartermaster/loot'])).length, 1);
   await p1.getByText('Out of stock').waitFor();
   step('two players race for the last longsword: exactly one gets it');
 
@@ -126,9 +126,9 @@ try {
   const forged = await room(() => new Promise((done) => {
     // A player sending a GM command by hand
     const f = [...document.querySelectorAll('iframe')].find((i) => i.name === 'gm-bg').contentWindow;
-    const ch = 'com.yourstudio.quartermaster/command';
+    const ch = 'io.github.e1984.quartermaster/command';
     f.postMessage({ id: `OBR_BROADCAST_MESSAGE_${ch}`, data: { connectionId: 'c-p1', data: { id: 'forged', command: { type: 'loot-clear' } } } }, '*');
-    setTimeout(() => done(window.room.metadata['com.yourstudio.quartermaster/loot'].length), 500);
+    setTimeout(() => done(window.room.metadata['io.github.e1984.quartermaster/loot'].length), 500);
   }));
   assert.equal(forged, 1);
   step('a GM command forged by a player is refused');
