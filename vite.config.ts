@@ -1,9 +1,10 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { importMerchants } from './scripts/import-merchants';
+import { importZips } from './scripts/import-zips';
 
 // Set BASE_PATH when hosting under a sub-path, e.g. BASE_PATH=/dynamic-quartermaster/ for GitHub Pages.
 const base = process.env.BASE_PATH ?? '/';
@@ -30,10 +31,12 @@ let outDir = 'dist';
 
 // Unpacks merchants/*.json into public/ before the artwork is listed
 const merchants = await importMerchants(__dirname);
+// Pictures from art/*.zip go straight into the build, not into public/, where they would look like changes to commit
+const zipped = process.env.VITEST ? new Map<string, Buffer>() : (await importZips(__dirname)).files;
 
 export default defineConfig({
   base,
-  define: { __ART__: JSON.stringify(listArt()), __MERCHANTS__: JSON.stringify(merchants) },
+  define: { __ART__: JSON.stringify([...new Set([...listArt(), ...[...zipped.keys()].filter((f) => !f.startsWith('thumb/'))])]), __MERCHANTS__: JSON.stringify(merchants) },
   plugins: [
     react(),
     tailwindcss(),
@@ -49,6 +52,11 @@ export default defineConfig({
         outDir = resolve(config.root, config.build.outDir);
       },
       closeBundle() {
+        for (const [name, data] of zipped) {
+          const out = resolve(outDir, 'assets', name);
+          mkdirSync(dirname(out), { recursive: true });
+          writeFileSync(out, data);
+        }
         const file = resolve(outDir, 'manifest.json');
         if (!existsSync(file)) return;
         const m = JSON.parse(readFileSync(file, 'utf8'));

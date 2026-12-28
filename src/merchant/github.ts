@@ -8,6 +8,7 @@ function repository() {
 }
 export const REPO = repository();
 export const UPLOAD_PAGE = `https://github.com/${REPO.owner}/${REPO.name}/upload/main/merchants`;
+export const ART_FOLDER = `https://github.com/${REPO.owner}/${REPO.name}/tree/main/art`;
 export const KEY_PAGE = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({
   name: 'Quartermaster merchants', description: 'Publishes merchants from the Add a merchant page', target_name: REPO.owner, contents: 'write',
 })}`;

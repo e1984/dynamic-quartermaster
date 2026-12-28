@@ -60,6 +60,10 @@ Open **Add a merchant** next to the merchant buttons, or go to <https://e1984.gi
 - To remove a merchant, delete its file.
 - `npm run template` remakes the art template.
 
+## Add artwork in bulk
+
+Upload a zip of pictures to [`art/`](art/README.md). The build unpacks it (`scripts/import-zips.ts`).
+
 ## Item cards
 
 - **Names** are pictures, because Owlbear can't be relied on to draw a script font. `npm run titles` remakes them; it needs Playwright.

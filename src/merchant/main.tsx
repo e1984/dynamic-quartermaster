@@ -13,7 +13,7 @@ import {
   type MerchantPackage, type PublishedMerchant, type Slot,
 } from '../merchantPackage';
 import type { Stock } from '../types/quartermaster';
-import { KEY_PAGE, openMerchant, publish, publishedMerchants, rememberKey, REPO, savedKey, toFile, UPLOAD_PAGE } from './github';
+import { ART_FOLDER, KEY_PAGE, openMerchant, publish, publishedMerchants, rememberKey, REPO, savedKey, toFile, UPLOAD_PAGE } from './github';
 import { preparePicture, type Picture } from './picture';
 
 type Pictures = Record<Slot, Picture[]>;
@@ -135,6 +135,9 @@ function Page() {
         <a className={link} href={`https://github.com/${REPO.owner}/${REPO.name}`}>GitHub repository</a> can publish.
       </p>
       <a className="btn btn-plain mt-4" href={asset('templates/merchant-template.zip')} download><Download size={15} /> Download art template</a>
+      <p className="mt-4 max-w-[60ch] text-pewter">
+        Just adding more pictures for the built-in merchants? Drop a zip of them in the <a className={link} href={ART_FOLDER} target="_blank" rel="noreferrer">art folder on GitHub</a>. The names to use are listed there.
+      </p>
 
       <form onSubmit={submit} className="mt-8 grid gap-x-10 lg:grid-cols-[1fr_340px]">
         <div>

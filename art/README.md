@@ -1,0 +1,23 @@
+# Add artwork in bulk
+
+Put a zip file of pictures in this folder: **Add file → Upload files**, drop the zip, then **Commit changes**. About two minutes later they are choices under **Customize look** for everyone.
+
+Name each picture for the merchant it belongs to, with the next free letter:
+
+| Picture | Name | Size |
+| --- | --- | --- |
+| Merchant | `portrait-blacksmith-h.png` | 1024 × 1024 |
+| Stall | `stall-front-blacksmith-h.png` | 1600 × 900 |
+| Closed stall | `stall-front-closed-h.png` | 1600 × 900 |
+| Stall on the map | `stall-map-blacksmith-h.png` | 900 × 600 (stables 1200 × 900), see-through background |
+| Item card | `item-card-h.png` | 750 × 1050, see-through corners |
+
+Merchants: `blacksmith`, `apothecary`, `general-store`, `stables`, `arcane`. Letters run from `a` to `z`.
+
+- Folders inside the zip don't matter. PNG, JPEG and WebP all work. Other sizes are cropped or shrunk to fit.
+- A name that is already used **replaces** that picture.
+- GitHub's upload page takes files up to 25 MB, so split a bigger batch into several zips.
+- Keep the zip here. Deleting it removes its pictures from the shop.
+- Pictures that can't be used are skipped. The [Actions page](https://github.com/e1984/dynamic-quartermaster/actions) lists them under the latest run.
+
+For a whole new merchant with its own name, use the [Add a merchant](https://e1984.github.io/dynamic-quartermaster/new-merchant.html) page instead.
