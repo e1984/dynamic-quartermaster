@@ -1,0 +1,40 @@
+import OBR, { buildImage, buildLabel } from '@owlbear-rodeo/sdk';
+import { STALL_DPI, stallMap, stallSize } from '../art';
+import { isStallShown, STALL_KEY } from '../state';
+import type { PresetId, ShopState } from '../types/quartermaster';
+
+export async function viewCenter() {
+  const [width, height] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+  return OBR.viewport.inverseTransformPoint({ x: width / 2, y: height / 2 });
+}
+
+/** Put the merchant's stall in the middle of the GM's view. Hidden from players until the shop opens. */
+export async function placeStall(shop: ShopState & { preset: PresetId }) {
+  if (!(await OBR.scene.isReady())) throw new Error('Open a scene first, then place the stall.');
+  const url = stallMap(shop.preset);
+  const size = stallSize(shop.preset);
+  const builder = url
+    ? buildImage({ ...size, url, mime: 'image/webp' }, { dpi: STALL_DPI, offset: { x: size.width / 2, y: size.height / 2 } })
+    : buildLabel().plainText(shop.name).backgroundColor('#2B231D').backgroundOpacity(0.92).fillColor('#D4A24C');
+  await OBR.scene.items.addItems([
+    builder
+      .name(shop.name)
+      .description(`${shop.name}, a merchant's stall`)
+      .layer('PROP')
+      .position(await viewCenter())
+      .visible(isStallShown(shop, shop.preset))
+      .metadata({ [STALL_KEY]: shop.preset })
+      .build(),
+  ]);
+}
+
+/** Show the open shop's stall and hide the others. */
+export async function syncStalls(shop: ShopState) {
+  if (!(await OBR.scene.isReady())) return;
+  await OBR.scene.items.updateItems(
+    (item) => STALL_KEY in item.metadata,
+    (items) => {
+      for (const item of items) item.visible = isStallShown(shop, item.metadata[STALL_KEY] as PresetId);
+    },
+  );
+}

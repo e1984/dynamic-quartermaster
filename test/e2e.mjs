@@ -1,0 +1,195 @@
+/**
+ * Drives the built extension as a GM and two players inside a stand-in Owlbear room.
+ * Usage: SRD_DATA=/path/to/5e-database/src SHOTS=/some/dir node test/e2e.mjs   (run `npm run build` first)
+ * Or set LIVE=1 to use the real dnd5eapi.co instead of a local copy of its data.
+ * SRD_DATA is a checkout of https://github.com/5e-bits/5e-database, the data behind dnd5eapi.co.
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { preview } from 'vite';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const data = {};
+const live = !!process.env.LIVE;
+for (const y of live ? [] : ['2014', '2024']) {
+  const read = (n) => JSON.parse(readFileSync(`${process.env.SRD_DATA}/${y}/en/5e-SRD-${n}.json`, 'utf8'));
+  data[y] = { equipment: read('Equipment'), 'magic-items': read('Magic-Items'), 'equipment-categories': read('Equipment-Categories') };
+}
+let times = [], limited = 0, peak = 0, offline = false;
+function answer(url) {
+  const now = Date.now();
+  times = times.filter((t) => now - t < 1000);
+  times.push(now);
+  peak = Math.max(peak, times.length);
+  if (offline) return { status: 503, body: '{}' };
+  if (times.length > 50) return limited++, { status: 429, body: '{}' };
+  const [, , y, kind, index] = new URL(url).pathname.split('/');
+  const list = data[y]?.[kind];
+  const body = index ? list?.find((i) => i.index === index) : list && { count: list.length, results: list.map(({ index, name, url }) => ({ index, name, url })) };
+  return { status: body ? 200 : 404, body: JSON.stringify(body ?? {}) };
+}
+
+const ext = await preview({ preview: { port: 4801, strictPort: true }, logLevel: 'error' });
+const host = createServer((_, res) => res.setHeader('content-type', 'text/html').end(readFileSync(new URL('./host.html', import.meta.url)))).listen(4802);
+const browser = await chromium.launch(live && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost' } } : {});
+const errors = [];
+const step = (s) => console.log('✓', s);
+const until = async (what, fn, ms = 15000) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await fn()) return;
+    if (Date.now() > end) throw new Error(`Timed out: ${what}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+};
+let page;
+const shot = async (name, frame) => process.env.SHOTS && (await page.locator(`iframe[name="${frame}"]`).screenshot({ path: `${process.env.SHOTS}/${name}.png` }));
+try {
+  const context = await browser.newContext({ viewport: { width: 1300, height: 660 }, deviceScaleFactor: 2 });
+  if (live) context.on('response', (r) => r.status() === 429 && limited++);
+  else await context.route('https://www.dnd5eapi.co/**', (r) => r.fulfill({ ...answer(r.request().url()), headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json' }));
+  page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
+  await page.goto('http://localhost:4802/?ext=http://localhost:4801');
+  const [gm, p1, p2] = ['gm-pop', 'p1-pop', 'p2-pop'].map((n) => page.frameLocator(`iframe[name="${n}"]`));
+  const room = (fn, arg) => page.evaluate(fn, arg);
+  const shop = () => room(() => window.room.metadata['com.yourstudio.quartermaster/state']);
+  const btn = (f, name, exact = true) => f.getByRole('button', { name, exact });
+  const toast = (who, text) => until(`toast "${text}" for ${who}`, () => room(([w, t]) => window.room.toasts.some((x) => x[0] === w && x[2].includes(t)), [who, text]));
+  const loaded = (f) => until('items loaded', async () => (await f.getByRole('listitem').count()) > 0 && (await f.getByText('Stocking the shelves').count()) === 0, 30000);
+
+  await gm.getByText('Choose a merchant').waitFor();
+  await p1.getByText('The shutters are down').waitFor();
+  assert.equal(await btn(p1, 'Blacksmith').count(), 0);
+  step('players see a closed market and no GM controls');
+
+  await btn(gm, 'Blacksmith').click();
+  await loaded(gm);
+  assert.equal((await shop()).inventory.length, 51);
+  assert.equal(await p1.getByText('Longsword').count(), 0);
+  await shot('gm-blacksmith', 'gm-pop');
+  step('Blacksmith (2024) stocks 51 items, hidden from players until open');
+
+  await btn(gm, 'Place stall on map').click();
+  await until('stall', () => room(() => window.room.items.length === 1 && window.room.items[0].visible === false));
+  await btn(gm, 'Open shop').click();
+  await p1.getByText('Open for Business').waitFor();
+  await until('stall visible', () => room(() => window.room.items[0].visible === true));
+  await loaded(p1);
+  await shot('player-blacksmith', 'p1-pop');
+  step('opening the shop shows it, and its map stall, to players');
+
+  await gm.getByLabel('Haggle').fill('-10');
+  await p1.locator('li', { hasText: 'Longsword' }).getByText('135 sp').waitFor();
+  step('haggle slider reprices for players');
+
+  await btn(gm, 'Details for Longsword').click();
+  await btn(gm, 'More stock').click();
+  await p1.getByText('1 left').waitFor();
+  await btn(gm, 'Close').click();
+  await Promise.all([btn(p1, 'Purchase Longsword').click(), btn(p2, 'Purchase Longsword').click()]);
+  await until('one refusal', () => room(() => window.room.toasts.some((t) => t[2].includes('last one'))));
+  await until('one sale', () => room(() => window.room.toasts.some((t) => t[2] === "Added Longsword to the party's pack!")));
+  await toast('Greta', 'bought Longsword');
+  assert.equal((await room(() => window.room.metadata['com.yourstudio.quartermaster/loot'])).length, 1);
+  await p1.getByText('Out of stock').waitFor();
+  step('two players race for the last longsword: exactly one gets it');
+
+  await p2.getByLabel('Search the stall').fill('zzz');
+  await p2.getByText('Nothing in the back room matches that search.').waitFor();
+  await p2.getByLabel('Search the stall').fill('');
+  await p2.getByLabel('Category').selectOption('Armor');
+  assert.equal(await p2.getByRole('listitem').count(), 13);
+  await p2.getByLabel('Search the stall').fill('chain mail');
+  await btn(p2, 'Details for Chain Mail').click();
+  await p2.getByText('Disadvantage').waitFor();
+  await shot('detail', 'p2-pop');
+  await btn(p2, 'Close').click();
+  step('search, category filter and item details');
+
+  await p1.getByRole('tab', { name: /pack/ }).click();
+  await btn(p1, 'Drop item card for Longsword').click();
+  await until('card', () => room(() => window.room.items.some((i) => i.layer === 'NOTE' && i.text.plainText.includes('Longsword'))));
+  await shot('pack', 'p1-pop');
+  const [dl] = await Promise.all([page.waitForEvent('download'), btn(p1, 'Export CSV').click()]);
+  assert.match(readFileSync(await dl.path(), 'utf8'), /Longsword,1,13\.5,3,/);
+  assert.equal(await btn(p1, 'Clear pack').count(), 0);
+  step('item card drops on the scene; CSV exports; players cannot clear the pack');
+
+  await room(() => window.clickMenu('Pip'));
+  await until('popover opens', () => room(() => window.room.opened.includes('Pip')));
+  step('"Browse shop" on the map stall opens the shop');
+
+  const forged = await room(() => new Promise((done) => {
+    // A player sending a GM command by hand
+    const f = [...document.querySelectorAll('iframe')].find((i) => i.name === 'gm-bg').contentWindow;
+    const ch = 'com.yourstudio.quartermaster/command';
+    f.postMessage({ id: `OBR_BROADCAST_MESSAGE_${ch}`, data: { connectionId: 'c-p1', data: { id: 'forged', command: { type: 'loot-clear' } } } }, '*');
+    setTimeout(() => done(window.room.metadata['com.yourstudio.quartermaster/loot'].length), 500);
+  }));
+  assert.equal(forged, 1);
+  step('a GM command forged by a player is refused');
+
+  await btn(gm, 'Pin Dagger').click();
+  await until('pinned', async () => (await shop()).inventory.some((e) => e[3] === 1));
+  for (const [label, min, max] of [['Apothecary', 25, 70], ['General Store', 100, 130], ['Stables & Tack', 25, 40], ['Arcane Oddities', 28, 32]]) {
+    await btn(gm, label).click();
+    await until(label, async () => (await shop()).name === label, 40000);
+    await loaded(gm);
+    const s = await shop();
+    const size = JSON.stringify(s).length;
+    assert.ok(s.inventory.length >= min && s.inventory.length <= max, `${label}: ${s.inventory.length}`);
+    assert.equal(s.isOpen, false);
+    assert.ok(s.inventory.some((e) => e[0] === '24e:dagger'));
+    if (label === 'Apothecary') await btn(gm, 'Details for Potion of Greater Healing').waitFor();
+    console.log(`  ${label} 2024: ${s.inventory.length} items, ${size} bytes`);
+    await shot(`gm-${label.split(' ')[0].toLowerCase()}`, 'gm-pop');
+  }
+  assert.equal(await room(() => window.room.items[0].visible), false);
+  assert.equal((await shop()).inventory.filter((e) => e[1] === 1).length, 20);
+  step('every merchant stocks; the pinned dagger follows; the old map stall is hidden');
+
+  for (const [label, magic] of [['Arcane Oddities', 20], ['Apothecary', 0], ['General Store', 0], ['Blacksmith', 0]]) {
+    await btn(gm, label === 'Arcane Oddities' ? '2014' : label).click();
+    await until(`${label} 2014`, async () => ((s) => s.ruleset === '2014' && s.name === label)(await shop()), 40000);
+    await loaded(gm);
+    const s = await shop();
+    console.log(`  ${label} 2014: ${s.inventory.length} items, ${JSON.stringify(s).length} bytes`);
+    assert.equal(s.inventory.filter((e) => e[1] === 1).length, magic);
+  }
+  await gm.getByLabel(/Stock magic arms/).check();
+  await until('magic arms', async () => (await shop()).inventory.filter((e) => e[1] === 1).length === 8, 30000);
+  step('2014 rules stock too, and the forge can carry 8 magic arms');
+
+  await btn(gm, 'Open shop').click();
+  await btn(p2, 'Purchase Mace').waitFor();
+  await room(() => { window.room.clients.gm.gone = true; });
+  await p2.getByLabel('Search the stall').fill('mace');
+  await btn(p2, 'Purchase Mace').click();
+  await toast('Rook', 'No answer from the GM');
+  await room(() => { window.room.clients.gm.gone = false; });
+  step('buying with no GM in the room explains why it failed');
+
+  await room(() => { window.room.metadata.other = 'x'.repeat(15400); });
+  await btn(p2, 'Purchase Mace').click();
+  await toast('Rook', 'storage is full');
+  await room(() => { delete window.room.metadata.other; });
+  step('a full room is reported, not silently lost');
+
+  assert.equal(limited, 0, `rate limited ${limited} times`);
+  step(live ? 'live API never rate limited us' : `API stayed under its limit (peak ${peak}/s of 50)`);
+  assert.deepEqual(errors, []);
+  step('no page errors');
+} catch (e) {
+  await page?.screenshot({ path: `${process.env.SHOTS ?? '.'}/failure.png` });
+  console.error(e, errors);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+  host.close();
+  await ext.close();
+}
+process.exit();

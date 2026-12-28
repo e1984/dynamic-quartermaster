@@ -1,0 +1,72 @@
+<!doctype html><meta charset="utf-8"><title>Stand-in Owlbear room</title>
+<style>body{margin:0;background:#333;display:flex;gap:12px}iframe.pop{width:420px;height:640px;border:0}iframe.bg{display:none}</style>
+<script>
+// A minimal stand-in for Owlbear Rodeo: speaks the SDK's postMessage protocol for several clients at once.
+const EXT = new URLSearchParams(location.search).get('ext');
+const clients = {
+  gm: { connectionId: 'c-gm', id: 'u-gm', name: 'Greta', role: 'GM' },
+  p1: { connectionId: 'c-p1', id: 'u-p1', name: 'Pip', role: 'PLAYER' },
+  p2: { connectionId: 'c-p2', id: 'u-p2', name: 'Rook', role: 'PLAYER' },
+};
+const room = window.room = { metadata: {}, items: [], toasts: [], permissions: ['NOTE_CREATE'], clients, menus: {}, opened: [], sceneReady: true };
+const frames = []; // {client, win, subs}
+const ref = btoa(`${location.origin} room1`);
+const post = (f, id, data) => f.win.postMessage({ id, data: structuredClone(data) }, EXT);
+const player = (c) => ({ ...c, color: '#fff', syncView: false, metadata: {} });
+const others = (c) => Object.values(clients).filter((x) => x !== c && !x.gone).map(player);
+const emitTo = (sub, id, data) => frames.filter((f) => f.subs.has(sub)).forEach((f) => post(f, id, data));
+const api = {
+  OBR_PLAYER_GET_CONNECTION_ID: (_, f) => ({ connectionId: f.client.connectionId }),
+  OBR_PLAYER_GET_ROLE: (_, f) => ({ role: f.client.role }),
+  OBR_PLAYER_GET_NAME: (_, f) => ({ name: f.client.name }),
+  OBR_PARTY_GET_PLAYERS: (_, f) => ({ players: others(f.client) }),
+  OBR_ROOM_GET_PERMISSIONS: () => ({ permissions: room.permissions }),
+  OBR_ROOM_GET_METADATA: () => ({ metadata: room.metadata }),
+  OBR_ROOM_SET_METADATA: ({ update }) => {
+    const next = { ...room.metadata, ...update };
+    if (new TextEncoder().encode(JSON.stringify(next)).length > 16384) throw new Error('metadata too large');
+    room.metadata = next;
+    emitTo('OBR_ROOM_METADATA_SUBSCRIBE', 'OBR_ROOM_METADATA_EVENT_CHANGE', { metadata: next });
+    return {};
+  },
+  OBR_BROADCAST_SEND_MESSAGE: ({ channel, data, options }, f) => {
+    const dest = options?.destination ?? 'REMOTE';
+    frames.filter((x) => x.subs.has('b:' + channel) && !x.client.gone && (dest === 'ALL' || (dest === 'LOCAL') === (x.client === f.client)))
+      .forEach((x) => post(x, `OBR_BROADCAST_MESSAGE_${channel}`, { data, connectionId: f.client.connectionId }));
+    return {};
+  },
+  OBR_NOTIFICATION_SHOW: ({ message, variant }, f) => (room.toasts.push([f.client.name, variant, message]), { id: 'n' }),
+  OBR_CONTEXT_MENU_CREATE: (d, f) => ((room.menus[f.client.name] = { ...d, frame: f }), {}),
+  OBR_ACTION_OPEN: (_, f) => (room.opened.push(f.client.name), {}),
+  OBR_SCENE_IS_READY: () => ({ ready: room.sceneReady }),
+  OBR_SCENE_ITEMS_GET_ALL_ITEMS: () => ({ items: room.items }),
+  OBR_SCENE_ITEMS_ADD_ITEMS: ({ items }) => (room.items.push(...items), {}),
+  OBR_SCENE_ITEMS_UPDATE_ITEMS: ({ updates }) => (updates.forEach((u) => Object.assign(room.items.find((i) => i.id === u.id), u)), {}),
+  OBR_VIEWPORT_GET_WIDTH: () => ({ width: 1200 }),
+  OBR_VIEWPORT_GET_HEIGHT: () => ({ height: 800 }),
+  OBR_VIEWPORT_INVERSE_TRANSFORM_POINT: ({ point }) => ({ point }),
+};
+addEventListener('message', (e) => {
+  const f = frames.find((x) => x.win === e.source);
+  if (!f) return;
+  const { id, data, nonce } = e.data;
+  if (id === 'OBR_BROADCAST_SUBSCRIBE') return f.subs.add('b:' + data.channel);
+  if (id.endsWith('_SUBSCRIBE')) return f.subs.add(id);
+  if (id.includes('UNSUBSCRIBE')) return;
+  if (!api[id]) return console.error('UNHANDLED ' + id);
+  setTimeout(() => {
+    try { post(f, `${id}_RESPONSE${nonce}`, api[id](data, f)); }
+    catch (err) { post(f, `${id}_ERROR${nonce}`, { message: err.message }); }
+  }, 5 + Math.random() * 15);
+});
+window.clickMenu = (name) => post(room.menus[name].frame, 'OBR_CONTEXT_MENU_EVENT_CLICK', { id: room.menus[name].id, context: { items: [] }, elementId: 'x' });
+for (const [key, client] of Object.entries(clients)) for (const kind of ['bg', 'pop']) {
+  const el = document.createElement('iframe');
+  el.className = kind; el.name = `${key}-${kind}`;
+  document.body ? document.body.append(el) : document.documentElement.append(el);
+  const f = { client, win: el.contentWindow, subs: new Set() };
+  frames.push(f);
+  el.onload = () => post(f, 'OBR_READY', { ref: 'r', userId: client.id });
+  el.src = `${EXT}/${kind === 'bg' ? 'background.html' : ''}?obrref=${encodeURIComponent(ref)}`;
+}
+</script>

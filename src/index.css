@@ -1,0 +1,39 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-espresso: #1e1915;
+  --color-walnut: #2b231d;
+  --color-brass: #d4a24c;
+  --color-crimson: #a63a3a;
+  --color-sage: #4d8b66;
+  --color-sage-deep: #3d7354; /* sage, darkened so white badge text is readable */
+  --color-sage-light: #7fbf99; /* text-size tints of sage and crimson */
+  --color-crimson-light: #e58080;
+  --color-cream: #f4efe6;
+  --color-pewter: #9e9386;
+  --font-display: 'Cinzel', serif;
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body { @apply bg-espresso font-sans text-sm text-cream; }
+  button:not(:disabled), select, input[type='range'] { cursor: pointer; }
+  button:disabled { @apply cursor-not-allowed opacity-45; }
+  :focus-visible { outline: 2px solid var(--color-brass); outline-offset: 2px; }
+  * { scrollbar-width: thin; scrollbar-color: #57483b transparent; }
+}
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors; }
+  .btn-brass { @apply bg-brass text-espresso hover:not-disabled:bg-[#e2b566]; }
+  .btn-plain { @apply border border-cream/15 text-cream hover:not-disabled:bg-cream/10; }
+  .btn-icon { @apply inline-flex size-8 items-center justify-center rounded-md text-pewter transition-colors hover:not-disabled:bg-cream/10 hover:not-disabled:text-cream; }
+  .field { @apply rounded-md border border-cream/15 bg-walnut px-2.5 py-1.5 text-[13px] text-cream placeholder:text-pewter; }
+  .price { @apply font-mono text-[13px] font-medium tabular-nums; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
