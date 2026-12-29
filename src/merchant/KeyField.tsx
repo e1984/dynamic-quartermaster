@@ -1,12 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyRound } from 'lucide-react';
-import { KEY_PAGE, rememberKey, REPO, savedKey } from './github';
+import { forgetOwner, isOwner, KEY_PAGE, rememberKey, REPO, savedKey } from './github';
 
 export function useGitHubKey() {
   const [key, setKey] = useState(savedKey);
   const [remember, setRemember] = useState(() => savedKey() !== '');
+  const [owner, setOwner] = useState(isOwner);
+  useEffect(() => {
+    const check = () => setOwner(isOwner());
+    addEventListener('hashchange', check);
+    return () => removeEventListener('hashchange', check);
+  }, []);
   return {
-    key, setKey, remember,
+    key, setKey, remember, owner,
+    /** Back to what visitors see */
+    leave: () => { forgetOwner(); setKey(''); setRemember(false); setOwner(false); },
     setRemember: (on: boolean) => { setRemember(on); if (!on) rememberKey(null); },
     /** Once GitHub has accepted it */
     worked: () => rememberKey(remember ? key.trim() : null),
@@ -23,7 +31,7 @@ export function KeyInput({ key_: { key, setKey }, label }: { key_: GitHubKey; la
   );
 }
 
-export function KeySteps() {
+export function KeySteps({ key_ }: { key_: GitHubKey }) {
   return (
     <div className="text-[13px]/5 text-pewter">
       <ol className="list-decimal space-y-1 pl-5">
@@ -32,7 +40,8 @@ export function KeySteps() {
         <li>Under “Permissions”, make sure “Contents” is there and set to “Read and write”.</li>
         <li>Generate the key and paste it here.</li>
       </ol>
-      <p className="mt-2">The key goes only to GitHub. Treat it like a password: anyone who has it can change this repository.</p>
+      <p className="mt-2">The key stays in your browser and goes only to GitHub. Visitors don’t see it or this form. Treat it like a password, and don’t tick Remember on a shared computer.</p>
+      <button type="button" className="link mt-2" onClick={key_.leave}>Forget my key and hide publishing here</button>
     </div>
   );
 }
@@ -49,8 +58,8 @@ export function KeyField({ key_ }: { key_: GitHubKey }) {
         Remember it in this browser
       </label>
       <details className="mt-3 rounded-md border border-line bg-espresso px-3 py-2">
-        <summary className="label cursor-pointer text-brass">How to get a key</summary>
-        <div className="mt-2"><KeySteps /></div>
+        <summary className="label cursor-pointer text-brass">About the key</summary>
+        <div className="mt-2"><KeySteps key_={key_} /></div>
       </details>
     </>
   );

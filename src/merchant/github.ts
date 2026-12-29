@@ -19,6 +19,21 @@ const KEY = 'quartermaster-github-key';
 export const savedKey = () => localStorage.getItem(KEY) ?? '';
 export const rememberKey = (key: string | null) => (key ? localStorage.setItem(KEY, key) : localStorage.removeItem(KEY));
 
+/**
+ * Publishing shows only in a browser that has opened a page with #owner at the end, so visitors aren't asked for a key.
+ * It keeps the pages tidy and is no lock: what stops anyone else is that GitHub refuses their key.
+ */
+const OWNER = 'quartermaster-owner';
+export function isOwner() {
+  if (location.hash === '#owner') localStorage.setItem(OWNER, 'yes');
+  return localStorage.getItem(OWNER) !== null || savedKey() !== '';
+}
+export function forgetOwner() {
+  rememberKey(null);
+  localStorage.removeItem(OWNER);
+  history.replaceState(null, '', location.pathname);
+}
+
 export const message = (e: unknown) => (e instanceof TypeError ? 'No connection. Check your internet and try again.' : (e as Error).message);
 
 export const toFile = (m: MerchantPackage) => JSON.stringify(m);

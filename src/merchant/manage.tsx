@@ -143,7 +143,7 @@ function Page() {
   const lastShop = !gone && ORIGINALS.filter((o) => !removed(shopKey(o.id))).length === 1;
   const saveNote = {
     idle: null, saving: null,
-    file: <p>File saved as catalog.json. Changes go live about two minutes after you commit it on GitHub.</p>,
+    file: <p>File saved as catalog.json. {github.owner ? 'Changes go live about two minutes after you commit it on GitHub.' : 'Nothing changes until the owner adds it on GitHub.'}</p>,
     waiting: <p>Saved. Changes go live in about two minutes. You can close this page.</p>,
     live: <p className="text-sage-light">Changes are live. Reload your Owlbear room to see them.</p>,
     slow: <p>Saved, but not live yet. See the <a className="link" href={ACTIONS_PAGE}>Actions page</a> for its progress.</p>,
@@ -153,7 +153,7 @@ function Page() {
   const saveBar = (
     <section aria-label="Save for everyone" className="z-20 border-t border-line-strong bg-oak shadow-[0_-4px_16px_#0004] md:sticky md:bottom-0">
       <div className="mx-auto max-w-[1024px] space-y-3 px-6 py-3 max-sm:px-4">
-        {showSteps && <div id="key-steps" className="tile"><KeySteps /></div>}
+        {github.owner && showSteps && <div id="key-steps" className="tile"><KeySteps key_={github} /></div>}
         <div role="status" className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm/[22px] ${unsaved || saveNote ? '' : 'hidden'}`}>
           {unsaved && <p>{count} {count === 1 ? 'change' : 'changes'} not saved</p>}
           {unsaved && <button className="link" disabled={busy} onClick={() => { setDraft(base); setStatus({ kind: 'idle' }); }}>Undo all</button>}
@@ -162,16 +162,20 @@ function Page() {
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex flex-wrap items-center gap-3">
             <button className="action action-plain !bg-walnut" disabled={!count || busy} onClick={() => { download('catalog.json', 'application/json', JSON.stringify(merge(base, draft, base))); setStatus({ kind: 'file' }); }}><Download size={15} className="text-brass" aria-hidden /> Save changes file</button>
-            <p className="small max-w-[210px]">No key? Drop the file on <a className="link" href={UPLOAD_PAGE} target="_blank" rel="noreferrer">GitHub’s upload page</a>, then commit it.</p>
+            {github.owner
+              ? <p className="small max-w-[210px]">No key? Drop the file on <a className="link" href={UPLOAD_PAGE} target="_blank" rel="noreferrer">GitHub’s upload page</a>, then commit it.</p>
+              : <p className="small">Send the file to the owner, who can make the changes live.</p>}
           </div>
-          <form className="flex flex-wrap items-center gap-3" onSubmit={(e) => { e.preventDefault(); if (count && github.key.trim() && !busy) void save(); }}>
-            <button type="button" className="link text-xs/4 font-medium" aria-expanded={showSteps} aria-controls="key-steps" onClick={() => setShowSteps(!showSteps)}>How to get a key</button>
-            <span className="w-52"><KeyInput key_={github} label="GitHub key" /></span>
-            <label className="flex items-center gap-1.5 text-xs/4 font-medium" title="Remember the key in this browser">
-              <input type="checkbox" className="tick" checked={github.remember} onChange={(e) => github.setRemember(e.target.checked)} />Remember
-            </label>
-            <button className="action action-main" disabled={!count || !github.key.trim() || busy}><Save size={16} aria-hidden />{status.kind === 'saving' ? 'Saving to GitHub…' : 'Save changes'}</button>
-          </form>
+          {github.owner && (
+            <form className="flex flex-wrap items-center gap-3" onSubmit={(e) => { e.preventDefault(); if (count && github.key.trim() && !busy) void save(); }}>
+              <button type="button" className="link text-xs/4 font-medium" aria-expanded={showSteps} aria-controls="key-steps" onClick={() => setShowSteps(!showSteps)}>About the key</button>
+              <span className="w-52"><KeyInput key_={github} label="GitHub key" /></span>
+              <label className="flex items-center gap-1.5 text-xs/4 font-medium" title="Remember the key in this browser">
+                <input type="checkbox" className="tick" checked={github.remember} onChange={(e) => github.setRemember(e.target.checked)} />Remember
+              </label>
+              <button className="action action-main" disabled={!count || !github.key.trim() || busy}><Save size={16} aria-hidden />{status.kind === 'saving' ? 'Saving to GitHub…' : 'Save changes'}</button>
+            </form>
+          )}
         </div>
       </div>
     </section>

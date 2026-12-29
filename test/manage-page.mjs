@@ -111,7 +111,10 @@ try {
   const [dl] = await Promise.all([page.waitForEvent('download'), btn('Save changes file').click()]);
   assert.equal(dl.suggestedFilename(), 'catalog.json');
   assert.equal(Object.keys(JSON.parse(readFileSync(await dl.path(), 'utf8')).changes).length, 8);
-  await page.getByText('File saved as catalog.json').waitFor();
+  await page.getByText('File saved as catalog.json. Nothing changes until the owner adds it').waitFor();
+  assert.equal(await page.getByLabel('GitHub key').count() + await page.getByText(/\bkey\b/i).count(), 0, 'visitors see nothing about keys');
+  await shot(page, 'manage-visitor', false);
+  await page.evaluate(() => { location.hash = 'owner'; }); // Keeps the unsaved changes
   await page.getByLabel('GitHub key').fill('bad-key');
   await btn('Save changes').click();
   await page.getByText("GitHub doesn't accept that key").waitFor();
@@ -120,7 +123,7 @@ try {
   await page.getByLabel('GitHub key').fill('good-key');
   await btn('Save changes').click();
   await page.getByText('Changes are live').waitFor({ timeout: 20000 });
-  assert.equal(await page.evaluate(() => localStorage.length), 0);
+  assert.equal(await page.evaluate(() => localStorage.getItem('quartermaster-github-key')), null);
   assert.deepEqual([put.name, put.sha], ['catalog.json', 'sha catalog.json']);
   const crop = live.changes['portrait/portrait-general-store-h'].crop;
   assert.ok(crop[0] === 0.01 && Math.abs(crop[1] - 0.245) < 0.02 && crop[2] === 0.5, String(crop));

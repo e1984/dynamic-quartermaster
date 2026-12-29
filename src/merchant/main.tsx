@@ -95,7 +95,7 @@ function Page() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (missing || tooBig || busy) return;
+    if (missing || tooBig || busy || !key.trim()) return;
     setStatus({ kind: 'saving' });
     try {
       const m = build();
@@ -115,6 +115,10 @@ function Page() {
       setStatus({ kind: 'error', text: message(err) });
     }
   }
+
+  const saveFile = (
+    <button type="button" className="action action-plain mt-auto" disabled={!!missing || tooBig} onClick={() => { const m = build(); download(`${m.id}.json`, 'application/json', toFile(m)); }}><Download size={15} className="text-brass" aria-hidden /> Save merchant file</button>
+  );
 
   // Slots without their own picture show the built-in one, as the shop will
   const shown = useMemo(
@@ -175,10 +179,12 @@ function Page() {
       page="add" title="Add a merchant"
       intro={<>Bring your own artwork. Once published, the merchant appears in everyone’s Dynamic Quartermaster. Only the owner of the <a className="link" href={`https://github.com/${REPO.owner}/${REPO.name}`}>GitHub repository</a> can publish.</>}
     >
-      <p className="mt-3 flex items-start gap-2.5 rounded-lg border border-line bg-walnut px-4 py-3 text-sm/[22px] text-pewter">
-        <FolderInput size={17} className="mt-0.5 shrink-0 text-brass" aria-hidden />
-        <span>Just adding more pictures for the built-in merchants? Drop a zip of them in the <a className="link" href={ART_FOLDER} target="_blank" rel="noreferrer">art folder on GitHub</a>. The names to use are listed there.</span>
-      </p>
+      {github.owner && (
+        <p className="mt-3 flex items-start gap-2.5 rounded-lg border border-line bg-walnut px-4 py-3 text-sm/[22px] text-pewter">
+          <FolderInput size={17} className="mt-0.5 shrink-0 text-brass" aria-hidden />
+          <span>Just adding more pictures for the built-in merchants? Drop a zip of them in the <a className="link" href={ART_FOLDER} target="_blank" rel="noreferrer">art folder on GitHub</a>. The names to use are listed there.</span>
+        </p>
+      )}
 
       <form onSubmit={submit} className="mt-6 grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-6">
@@ -216,30 +222,39 @@ function Page() {
             <div className="grid gap-4 sm:grid-cols-2">{SLOT_IDS.map(pictureTile)}</div>
           </Step>
 
-          <Step n={3} title="Publish to everyone">
-            <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_232px]">
-              <div>
-                <KeyField key_={github} />
-                {existing && !busy && status.kind !== 'live' && <p className="mt-3 text-brass">{existing.name} is already published. Publishing now replaces it.</p>}
-                {id && __CATALOG__.changes[shopKey(id)]?.removed && <p className="mt-3 text-brass">This merchant is removed from the shop for now. Put it back on <a className="link" href={asset('manage-merchants.html')}>Manage merchants</a>, or nobody will see it.</p>}
-                <button className="action action-main mt-4" disabled={!!missing || tooBig || !key.trim() || busy}>
-                  <Upload size={16} aria-hidden />{status.kind === 'saving' ? 'Saving to GitHub…' : status.kind === 'waiting' ? 'Going live…' : existing ? 'Replace merchant' : 'Publish merchant'}
-                </button>
-                <p className="small mt-2">{missing ? `Still needs ${missing}.` : tooBig ? 'The pictures are too big together for GitHub. Remove a version, or use smaller animations.' : !key.trim() && status.kind === 'idle' ? 'Paste a key to publish, or save a file instead.' : ''}</p>
-                <div role="status" className="mt-2 text-sm/[22px]">
-                  {status.kind === 'waiting' && <p>Saved. {status.name} goes live in about two minutes. You can close this page.</p>}
-                  {status.kind === 'live' && <p className="text-sage-light">{status.name} is live. Reload your Owlbear room to see it under “Choose a merchant”.</p>}
-                  {status.kind === 'slow' && <p>{status.name} is saved, but isn’t live yet. See the <a className="link" href={ACTIONS_PAGE}>Actions page</a> for its progress.</p>}
-                  {status.kind === 'error' && <p className="text-crimson-light">{status.text}</p>}
+          {github.owner ? (
+            <Step n={3} title="Publish to everyone">
+              <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_232px]">
+                <div>
+                  <KeyField key_={github} />
+                  {existing && !busy && status.kind !== 'live' && <p className="mt-3 text-brass">{existing.name} is already published. Publishing now replaces it.</p>}
+                  {id && __CATALOG__.changes[shopKey(id)]?.removed && <p className="mt-3 text-brass">This merchant is removed from the shop for now. Put it back on <a className="link" href={asset('manage-merchants.html')}>Manage merchants</a>, or nobody will see it.</p>}
+                  <button className="action action-main mt-4" disabled={!!missing || tooBig || !key.trim() || busy}>
+                    <Upload size={16} aria-hidden />{status.kind === 'saving' ? 'Saving to GitHub…' : status.kind === 'waiting' ? 'Going live…' : existing ? 'Replace merchant' : 'Publish merchant'}
+                  </button>
+                  <p className="small mt-2">{missing ? `Still needs ${missing}.` : tooBig ? 'The pictures are too big together for GitHub. Remove a version, or use smaller animations.' : !key.trim() && status.kind === 'idle' ? 'Paste a key to publish, or save a file instead.' : ''}</p>
+                  <div role="status" className="mt-2 text-sm/[22px]">
+                    {status.kind === 'waiting' && <p>Saved. {status.name} goes live in about two minutes. You can close this page.</p>}
+                    {status.kind === 'live' && <p className="text-sage-light">{status.name} is live. Reload your Owlbear room to see it under “Choose a merchant”.</p>}
+                    {status.kind === 'slow' && <p>{status.name} is saved, but isn’t live yet. See the <a className="link" href={ACTIONS_PAGE}>Actions page</a> for its progress.</p>}
+                    {status.kind === 'error' && <p className="text-crimson-light">{status.text}</p>}
+                  </div>
+                </div>
+                <div className="tile flex flex-col self-start !p-4 sm:min-h-[228px]">
+                  <h3 className="text-[15px]/[22px] font-semibold">No key?</h3>
+                  <p className="mb-4 mt-1 text-sm/[22px] text-pewter">Save the merchant as a file, then drop it on <a className="link" href={UPLOAD_PAGE} target="_blank" rel="noreferrer">GitHub’s upload page</a> and commit it.</p>
+                  {saveFile}
                 </div>
               </div>
-              <div className="tile flex flex-col self-start !p-4 sm:min-h-[228px]">
-                <h3 className="text-[15px]/[22px] font-semibold">No key?</h3>
-                <p className="mb-4 mt-1 text-sm/[22px] text-pewter">Save the merchant as a file, then drop it on <a className="link" href={UPLOAD_PAGE} target="_blank" rel="noreferrer">GitHub’s upload page</a> and commit it.</p>
-                <button type="button" className="action action-plain mt-auto" disabled={!!missing || tooBig} onClick={() => { const m = build(); download(`${m.id}.json`, 'application/json', toFile(m)); }}><Download size={15} className="text-brass" aria-hidden /> Save merchant file</button>
-              </div>
-            </div>
-          </Step>
+            </Step>
+          ) : (
+            <Step n={3} title="Save it">
+              <p className="mb-4 max-w-[60ch] text-sm/[22px] text-pewter">Save the merchant as a file and send it to the owner of the <a className="link" href={`https://github.com/${REPO.owner}/${REPO.name}`}>GitHub repository</a>, who can publish it for everyone.</p>
+              {saveFile}
+              {missing && <p className="small mt-2">Still needs {missing}.</p>}
+              {tooBig && <p className="small mt-2">The pictures are too big together. Remove a version, or use smaller animations.</p>}
+            </Step>
+          )}
         </div>
 
         <aside aria-label="Preview" className="order-first space-y-3 lg:sticky lg:top-6 lg:order-none">
