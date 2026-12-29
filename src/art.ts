@@ -16,7 +16,9 @@ export type Family = keyof typeof FAMILIES;
 
 const url = (file: string) => new URL(`${import.meta.env.BASE_URL}assets/${file}`, location.href).href;
 const fileOf = (family: Family, name: string) => `${FAMILIES[family].path}${name}.webp`;
-const has = (family: Family, name: string) => __ART__.includes(fileOf(family, name));
+/** How the "Manage merchants" page refers to a picture */
+export const pictureKey = (family: Family, name: string) => fileOf(family, name).replace(/\.webp$/, '');
+const has = (family: Family, name: string) => __ART__.includes(fileOf(family, name)) && !__CATALOG__.changes[pictureKey(family, name)]?.removed;
 
 /** Which slot of the shop's look a picture fills. */
 export const slotOf = (family: Family, preset: PresetId) => (family === 'closed' || family === 'card' ? family : `${family}:${preset}`);
@@ -28,7 +30,8 @@ export function chosenName(shop: Pick<ShopState, 'look'>, family: Family, preset
   const choice = shop.look[slotOf(family, preset)];
   if (choice !== undefined && has(family, choice)) return choice;
   // An added merchant can come without some pictures; it borrows those from the built-in one selling the same things
-  return [standardName(family, preset), standardName(family, stockOf(preset) ?? 'general-store')].find((name) => has(family, name)) ?? null;
+  // If the usual picture was removed, the next of its own versions steps in
+  return [preset, stockOf(preset) ?? 'general-store'].flatMap((p) => ownPictures(family, p)).find((name) => has(family, name)) ?? null;
 }
 export function chosenUrl(shop: Pick<ShopState, 'look'>, family: Family, preset: PresetId): string | null {
   const name = chosenName(shop, family, preset);
@@ -49,16 +52,25 @@ export const moves = (family: Family, name: string) => movingFile(family, name) 
 
 export const thumbUrl = (family: Family, name: string) => url(`thumb/${fileOf(family, name)}`);
 
+const names = (family: Family) => {
+  const { path } = FAMILIES[family];
+  return __ART__.filter((f) => f.startsWith(path)).map((f) => f.slice(path.length, -'.webp'.length)).sort();
+};
+/** A stall's own versions, removed ones included. The standard one sorts first. */
+export function ownPictures(family: Family, preset: PresetId): string[] {
+  const standard = standardName(family, preset);
+  return names(family).filter((n) => n === standard || (n.startsWith(`${standard}-`) && /^-[a-z]$/.test(n.slice(standard.length))));
+}
+/** "stables" is version 1, "stables-a" version 2 */
+export const versionOf = (name: string) => (/-[a-z]$/.test(name) ? name.charCodeAt(name.length - 1) - 95 : 1);
+export const givenName = (family: Family, name: string) => __CATALOG__.changes[pictureKey(family, name)]?.name;
+
 /** Everything the GM can choose from: this stall's own versions, then the rest of the family. */
 export function choices(family: Family, preset: PresetId): { own: string[]; others: string[] } {
-  const { path } = FAMILIES[family];
-  const names = __ART__.filter((f) => f.startsWith(path)).map((f) => f.slice(path.length, -'.webp'.length)).sort();
-  const standard = standardName(family, preset);
-  const isOwn = (n: string) => n === standard || new RegExp(`^${standard}-[a-z]$`).test(n);
-  const isClosed = (n: string) => n.startsWith('closed');
+  const own = ownPictures(family, preset);
   return {
-    own: names.filter(isOwn),
-    others: family === 'closed' || family === 'card' ? [] : names.filter((n) => !isOwn(n) && !isClosed(n)),
+    own: own.filter((n) => has(family, n)),
+    others: family === 'closed' || family === 'card' ? [] : names(family).filter((n) => !own.includes(n) && !n.startsWith('closed') && has(family, n)),
   };
 }
 

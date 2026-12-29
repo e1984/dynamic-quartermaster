@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Settings2 } from 'lucide-react';
 import { fetchItem } from '../api/dnd5eClient';
-import { buildInventory, PRESETS, presetLabel, stockOf } from '../api/presets';
+import { buildInventory, OFFERED, presetLabel, stockOf } from '../api/presets';
 import { notifyError, send } from '../obr/commands';
 import { useStore } from '../obr/useObrSync';
 import { changesFor, loadPriceList } from '../priceList';
@@ -70,7 +70,7 @@ export function ShopPresets() {
         </div>
       </div>
       <div className="flex flex-wrap gap-1.5">
-        {PRESETS.map((p) => (
+        {OFFERED.map((p) => (
           <button
             key={p.id}
             disabled={busy !== null}
@@ -83,6 +83,9 @@ export function ShopPresets() {
         ))}
         <a className="btn btn-plain border-dashed !text-pewter" href={`${import.meta.env.BASE_URL}new-merchant.html`} target="_blank" rel="noreferrer">
           <Plus size={14} /> Add a merchant
+        </a>
+        <a className="btn btn-plain border-dashed !text-pewter" href={`${import.meta.env.BASE_URL}manage-merchants.html`} target="_blank" rel="noreferrer">
+          <Settings2 size={14} /> Manage
         </a>
       </div>
       {sells === 'blacksmith' && (

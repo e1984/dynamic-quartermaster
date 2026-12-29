@@ -59,8 +59,15 @@ Open **Add a merchant** next to the merchant buttons, or go to <https://e1984.gi
 
 - Each merchant is one file in `merchants/`. The build unpacks it (`scripts/import-merchants.ts`), so it goes live about two minutes after it is saved. Players reload the room to see it.
 - Publishing needs a GitHub key that can write to this repository. The key is sent only to GitHub and is kept in the browser only if "Remember it" is ticked. Without a key, save the file and upload it to `merchants/` by hand.
-- To remove a merchant, delete its file.
+- To delete a merchant for good, delete its file. To hide or rename it, see below.
 - `npm run template` remakes the art template.
+
+## Remove or rename merchants
+
+Open **Manage** next to the merchant buttons, or go to <https://e1984.github.io/dynamic-quartermaster/manage-merchants.html>. It removes, puts back and renames shops and pictures for everyone, the built-in ones included.
+
+- Changes are saved in `merchants/catalog.json`, with the same kind of GitHub key, or as a file to upload by hand. No artwork is deleted (`src/catalog.ts`).
+- A room using a removed picture gets that shop's next one. A removed shop that is already set up keeps running until the GM picks another.
 
 ## Add artwork in bulk
 
@@ -111,7 +118,7 @@ The end-to-end test runs a GM and two players in a stand-in Owlbear room. It nee
 npm run build && SRD_DATA=/path/to/5e-database/src npm run test:e2e
 ```
 
-`node test/merchant-page.mjs` tests adding a merchant, against a stand-in GitHub.
+`node test/merchant-page.mjs` tests adding a merchant and `node test/manage-page.mjs` managing them, against a stand-in GitHub. Both build into `dist`, so run them one after the other.
 
 ## Credits
 

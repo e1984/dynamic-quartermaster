@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { choices, chosenName, chosenUrl, moves, movingUrl, slotOf, standardName, thumbUrl, type Family } from '../art';
+import { choices, chosenName, chosenUrl, givenName, moves, movingUrl, slotOf, standardName, thumbUrl, versionOf, type Family } from '../art';
 import { presetLabel } from '../api/presets';
 import { notifyError, send } from '../obr/commands';
 import { useStore } from '../obr/useObrSync';
@@ -27,18 +27,19 @@ export function LookModal({ preset, onClose }: { preset: PresetId; onClose: () =
   const pick = (name: string) =>
     send({ type: 'look', slot: slotOf(family, preset), choice: name === standardName(family, preset) ? null : name }).catch(notifyError);
 
-  const grid = (names: string[], describe: (name: string, i: number) => string) => (
+  const grid = (names: string[], describe: (name: string) => string) => (
     <div className={`grid gap-2 ${family === 'portrait' || family === 'card' ? 'grid-cols-4' : 'grid-cols-3'}`}>
-      {names.map((name, i) => (
+      {names.map((name) => (
         <button
           key={name}
-          aria-label={`${describe(name, i)}${moves(family, name) ? ', animated' : ''}`}
+          aria-label={`${givenName(family, name) ?? describe(name)}${moves(family, name) ? ', animated' : ''}`}
           aria-pressed={name === current}
           onClick={() => void pick(name)}
-          className={`relative overflow-hidden rounded-md border-2 bg-walnut ${name === current ? 'border-brass' : 'border-transparent hover:border-cream/30'}`}
+          className={`relative self-start overflow-hidden rounded-md border-2 bg-walnut ${name === current ? 'border-brass' : 'border-transparent hover:border-cream/30'}`}
         >
           <img src={thumbUrl(family, name)} alt="" loading="lazy" className={`w-full object-contain ${shape}`} />
-          {moves(family, name) && <span className="absolute bottom-1 right-1 rounded bg-espresso/85 px-1.5 py-0.5 text-[10px] font-medium text-cream">Animated</span>}
+          {givenName(family, name) && <span className="block truncate px-1.5 py-1 text-xs" title={givenName(family, name)}>{givenName(family, name)}</span>}
+          {moves(family, name) && <span className="absolute right-1 top-1 rounded bg-espresso/85 px-1.5 py-0.5 text-[10px] font-medium text-cream">Animated</span>}
         </button>
       ))}
     </div>
@@ -77,14 +78,14 @@ export function LookModal({ preset, onClose }: { preset: PresetId; onClose: () =
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-4" key={family}>
         {own.length === 0 && others.length === 0 && <p className="text-pewter">There's no artwork for this yet.</p>}
-        {grid(own, (_, i) => `${label} version ${i + 1}`)}
+        {grid(own, (name) => `${label} version ${versionOf(name)}`)}
         {(family === 'closed' || family === 'card') && <p className="mt-3 text-xs text-pewter">Used by every merchant.</p>}
         {others.length > 0 && (
           <>
             <h3 className="mb-2 mt-5 text-xs text-pewter">Borrow from another merchant</h3>
             {grid(others, (name) => {
               const owner = name.replace(/-[a-z]$/, '');
-              return `${label} from ${presetLabel(owner)}, version ${name === owner ? 1 : name.charCodeAt(name.length - 1) - 95}`;
+              return `${label} from ${presetLabel(owner)}, version ${versionOf(name)}`;
             })}
           </>
         )}

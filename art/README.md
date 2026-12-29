@@ -22,6 +22,7 @@ Merchants: `blacksmith`, `apothecary`, `general-store`, `stables`, `arcane`. Let
   - The first frame is the thumbnail, and what people see if their device is set to reduce motion.
 - A name that is already used **replaces** that picture.
 - GitHub's upload page takes files up to 25 MB, so split a bigger batch into several zips.
+- To take out or name a single picture, use [Manage merchants](https://e1984.github.io/dynamic-quartermaster/manage-merchants.html).
 - Keep the zip here. Deleting it removes its pictures from the shop.
 - Pictures that can't be used are skipped. The [Actions page](https://github.com/e1984/dynamic-quartermaster/actions) lists them under the latest run.
 

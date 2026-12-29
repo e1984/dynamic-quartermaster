@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { importCatalog } from './scripts/import-catalog';
 import { importMerchants } from './scripts/import-merchants';
 import { importZips } from './scripts/import-zips';
 
@@ -32,6 +33,7 @@ let outDir = 'dist';
 
 // Unpacks merchants/*.json into public/ before the artwork is listed
 const merchants = await importMerchants(__dirname);
+const catalog = importCatalog(__dirname);
 // Pictures from art/*.zip go straight into the build, not into public/, where they would look like changes to commit
 const zipped = process.env.VITEST ? new Map<string, Buffer>() : (await importZips(__dirname)).files;
 
@@ -41,7 +43,7 @@ const art = [...new Set([...listArt().filter((f) => !retired(f)), ...[...zipped.
 
 export default defineConfig({
   base,
-  define: { __ART__: JSON.stringify(art.filter((f) => !isMoving(f))), __MOVING__: JSON.stringify(art.filter(isMoving)), __MERCHANTS__: JSON.stringify(merchants) },
+  define: { __ART__: JSON.stringify(art.filter((f) => !isMoving(f))), __MOVING__: JSON.stringify(art.filter(isMoving)), __MERCHANTS__: JSON.stringify(merchants), __CATALOG__: JSON.stringify(catalog) },
   plugins: [
     react(),
     tailwindcss(),
@@ -77,6 +79,6 @@ export default defineConfig({
   // Owlbear Rodeo loads the extension from another origin.
   server: { cors: true },
   preview: { cors: true },
-  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), background: resolve(__dirname, 'background.html'), merchant: resolve(__dirname, 'new-merchant.html'), guide: resolve(__dirname, 'guide.html') } } },
+  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), background: resolve(__dirname, 'background.html'), merchant: resolve(__dirname, 'new-merchant.html'), manage: resolve(__dirname, 'manage-merchants.html'), guide: resolve(__dirname, 'guide.html') } } },
   test: { include: ['test/**/*.test.ts'] },
 });

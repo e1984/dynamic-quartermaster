@@ -7,13 +7,15 @@ import '@fontsource/inter/500.css';
 import '@fontsource/jetbrains-mono/500.css';
 import '../index.css';
 import { Face } from '../components/ShopHeader';
+import { shopKey } from '../catalog';
 import { download } from '../download';
 import {
   BLURB_LIMIT, checkPackage, MAX_VERSIONS, merchantId, NAME_LIMIT, PACKAGE_LIMIT, SLOT_IDS, SLOTS, STOCKS,
   type MerchantPackage, type PublishedMerchant, type Slot,
 } from '../merchantPackage';
 import type { Stock } from '../types/quartermaster';
-import { ART_FOLDER, KEY_PAGE, openMerchant, publish, publishedMerchants, rememberKey, REPO, savedKey, toFile, UPLOAD_PAGE } from './github';
+import { ACTIONS_PAGE, ART_FOLDER, message, openMerchant, publish, publishedMerchants, REPO, toFile, untilLive, UPLOAD_PAGE } from './github';
+import { KeyField, link, useGitHubKey } from './KeyField';
 import { preparePicture, type Picture } from './picture';
 
 type Pictures = Record<Slot, Picture[]>;
@@ -24,8 +26,6 @@ const HINTS: Record<Slot, string> = {
   map: 'Seen from above, on a see-through background.',
 };
 const asset = (file: string) => `${import.meta.env.BASE_URL}${file}`;
-const message = (e: unknown) => (e instanceof TypeError ? 'No connection. Check your internet and try again.' : (e as Error).message);
-const link = 'text-brass underline underline-offset-2';
 
 /** `saved` is the version we are waiting to see on the public site */
 type Status = { kind: 'idle' } | { kind: 'saving' } | { kind: 'waiting' | 'live' | 'slow'; id: string; saved: number; name: string } | { kind: 'error'; text: string };
@@ -48,8 +48,8 @@ function Page() {
   const [others, setOthers] = useState<PublishedMerchant[]>([]);
   const [opened, setOpened] = useState<string | null>(null);
   const [openError, setOpenError] = useState('');
-  const [key, setKey] = useState(savedKey);
-  const [remember, setRemember] = useState(() => savedKey() !== '');
+  const github = useGitHubKey();
+  const key = github.key;
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   useEffect(() => void publishedMerchants().then(setOthers, () => {}), []);
 
@@ -100,19 +100,16 @@ function Page() {
       const m = build();
       const cleanKey = key.trim();
       await publish(m, cleanKey);
-      rememberKey(remember ? cleanKey : null);
+      github.worked();
       const wait = { id: m.id, saved: m.saved, name: m.name };
       setStatus({ kind: 'waiting', ...wait });
-      const end = Date.now() + 6 * 60_000;
-      while (Date.now() < end) {
-        await new Promise((r) => setTimeout(r, 5000));
-        const now = await publishedMerchants().catch(() => null);
-        if (now?.some((x) => x.id === m.id && x.saved === m.saved)) {
-          setOthers(now);
-          return setStatus({ kind: 'live', ...wait });
-        }
-      }
-      setStatus({ kind: 'slow', ...wait });
+      const isLive = await untilLive(async () => {
+        const now = await publishedMerchants();
+        const found = now.some((x) => x.id === m.id && x.saved === m.saved);
+        if (found) setOthers(now);
+        return found;
+      });
+      setStatus({ kind: isLive ? 'live' : 'slow', ...wait });
     } catch (err) {
       setStatus({ kind: 'error', text: message(err) });
     }
@@ -135,7 +132,8 @@ function Page() {
         Bring your own artwork. Once published, the merchant appears in everyone’s Dynamic Quartermaster. Only the owner of the{' '}
         <a className={link} href={`https://github.com/${REPO.owner}/${REPO.name}`}>GitHub repository</a> can publish.
       </p>
-      <a className="btn btn-plain mt-4" href={asset('templates/merchant-template.zip')} download><Download size={15} /> Download art template</a>
+      <a className="btn btn-plain mr-2 mt-4" href={asset('templates/merchant-template.zip')} download><Download size={15} /> Download art template</a>
+      <a className="btn btn-plain mt-4" href={asset('manage-merchants.html')}>Remove or rename merchants</a>
       <p className="mt-4 max-w-[60ch] text-pewter">
         Just adding more pictures for the built-in merchants? Drop a zip of them in the <a className={link} href={ART_FOLDER} target="_blank" rel="noreferrer">art folder on GitHub</a>. The names to use are listed there.
       </p>
@@ -167,7 +165,7 @@ function Page() {
               <span className="mb-1 block font-medium">Line under the name</span>
               <input className="field w-full max-w-sm" value={blurb} maxLength={BLURB_LIMIT} placeholder={STOCKS[stock]} onChange={(e) => setBlurb(e.target.value)} />
             </label>
-            {opened && id !== opened && <p className="mt-3 max-w-[55ch] text-pewter">A new name makes a second merchant. To drop the old one, delete its file from the merchants folder on GitHub.</p>}
+            {opened && id !== opened && <p className="mt-3 max-w-[55ch] text-pewter">A new name makes a second merchant. To change a name, or remove a merchant, use <a className={link} href={asset('manage-merchants.html')}>Manage merchants</a>.</p>}
           </Step>
 
           <Step n={2} title="Artwork">
@@ -207,25 +205,9 @@ function Page() {
           </Step>
 
           <Step n={3} title="Publish to everyone">
-            <label className="block">
-              <span className="mb-1 block font-medium">GitHub key</span>
-              <input className="field w-full max-w-sm font-mono" type="password" autoComplete="off" value={key} placeholder="github_pat_…" onChange={(e) => setKey(e.target.value)} />
-            </label>
-            <label className="mt-2 flex items-center gap-2">
-              <input type="checkbox" className="size-4 accent-brass" checked={remember} onChange={(e) => { setRemember(e.target.checked); if (!e.target.checked) rememberKey(null); }} />
-              Remember it in this browser
-            </label>
-            <details className="mt-3 max-w-[60ch] leading-relaxed">
-              <summary className="cursor-pointer text-brass">How to get a key</summary>
-              <ol className="mt-2 list-decimal space-y-1 pl-5 text-pewter">
-                <li>Open <a className={link} href={KEY_PAGE} target="_blank" rel="noreferrer">GitHub’s new key page</a> and pick an expiry date.</li>
-                <li>Under “Repository access”, choose “Only select repositories”, then <b className="font-medium text-cream">{REPO.name}</b>.</li>
-                <li>Under “Permissions”, make sure “Contents” is there and set to “Read and write”.</li>
-                <li>Generate the key and paste it here.</li>
-              </ol>
-              <p className="mt-2 text-pewter">The key goes only to GitHub. Treat it like a password: anyone who has it can change this repository.</p>
-            </details>
+            <KeyField key_={github} />
             {existing && !busy && status.kind !== 'live' && <p className="mt-4 text-brass">{existing.name} is already published. Publishing now replaces it.</p>}
+            {id && __CATALOG__.changes[shopKey(id)]?.removed && <p className="mt-2 text-brass">This merchant is removed from the shop for now. Put it back on <a className={link} href={asset('manage-merchants.html')}>Manage merchants</a>, or nobody will see it.</p>}
             <button className="btn btn-brass mt-5 !px-5 !py-2.5 !text-sm" disabled={!!missing || tooBig || !key.trim() || busy}>
               {status.kind === 'saving' ? 'Saving to GitHub…' : status.kind === 'waiting' ? 'Going live…' : existing ? 'Replace merchant' : 'Publish merchant'}
             </button>
@@ -233,7 +215,7 @@ function Page() {
             <div role="status" className="mt-2 max-w-[60ch] leading-relaxed">
               {status.kind === 'waiting' && <p>Saved. {status.name} goes live in about two minutes. You can close this page.</p>}
               {status.kind === 'live' && <p className="text-sage-light">{status.name} is live. Reload your Owlbear room to see it under “Choose a merchant”.</p>}
-              {status.kind === 'slow' && <p>{status.name} is saved, but isn’t live yet. See the <a className={link} href={`https://github.com/${REPO.owner}/${REPO.name}/actions`}>Actions page</a> for its progress.</p>}
+              {status.kind === 'slow' && <p>{status.name} is saved, but isn’t live yet. See the <a className={link} href={ACTIONS_PAGE}>Actions page</a> for its progress.</p>}
               {status.kind === 'error' && <p className="text-crimson-light">{status.text}</p>}
             </div>
 

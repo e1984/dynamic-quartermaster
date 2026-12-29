@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, resolve } from 'node:path';
 import sharp from 'sharp';
 import { makeMoving } from './moving';
+import { isCatalogFile } from '../src/catalog';
 import { checkPackage, DATA_URL, SLOT_IDS, SLOTS, versionName, type PublishedMerchant } from '../src/merchantPackage';
 
 /**
@@ -19,7 +20,7 @@ export async function importMerchants(root: string): Promise<PublishedMerchant[]
 
   const warn = (why: string) => console.warn(process.env.GITHUB_ACTIONS ? `::warning::${why}` : why);
   const found: PublishedMerchant[] = [];
-  for (const file of existsSync(from) ? readdirSync(from).filter((f) => f.endsWith('.json')).sort() : []) {
+  for (const file of existsSync(from) ? readdirSync(from).filter((f) => f.endsWith('.json') && !isCatalogFile(f)).sort() : []) {
     try {
       const m = checkPackage(JSON.parse(readFileSync(resolve(from, file), 'utf8')));
       if (found.some((x) => x.id === m.id)) throw new Error('is a second copy of the same merchant');

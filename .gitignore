@@ -2,5 +2,6 @@ node_modules
 dist
 # Unpacked from merchants/ by the build
 public/merchants.json
+public/catalog.json
 public/assets/**/*-m-*.webp
 public/assets/**/*-m-*.gif
