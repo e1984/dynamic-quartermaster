@@ -33,6 +33,11 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+      # Browsers can hold an old page for ten minutes, and it needs the code it was built with
+      - run: node scripts/keep-old.mjs "https://$OWNER.github.io/$REPO/"
+        env:
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist

@@ -370,7 +370,12 @@ try {
   });
   assert.ok(late.includes('Late Arrival') && !late.includes('Stables & Tack'), String(late));
   assert.ok((await merchantsIn((r) => r.abort())).includes('Blacksmith'));
-  step('an old copy of the page still shows the latest merchants, and it opens without the list too');
+  const cutOff = await context.newPage();
+  await cutOff.route('**/published.json*', (r) => r.abort());
+  await cutOff.goto(page.url());
+  await cutOff.frameLocator('iframe[name="gm-pop"]').getByText('This page couldn’t load').waitFor();
+  await cutOff.close();
+  step('an old copy of the page still shows the latest merchants, and a page that can’t load says so');
 
   assert.equal(limited, 0, `rate limited ${limited} times`);
   step(live ? 'live API never rate limited us' : `API stayed under its limit (peak ${peak}/s of 50)`);

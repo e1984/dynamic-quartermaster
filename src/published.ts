@@ -9,16 +9,20 @@ export interface Published {
   merchants: PublishedMerchant[];
   catalog: Catalog;
 }
-/** Starts as what this copy was built with, until `refresh` has run */
-export let published: Published = __PUBLISHED__;
+/** Empty until `refresh` has run, which src/boot.ts does before it loads a page */
+export let published: Published = { art: [], moving: [], merchants: [], catalog: { format: 1, saved: 0, changes: {} } };
 
 /**
- * Browsers may reuse an old copy of these pages for ten minutes, so each page asks for the latest list when it opens.
- * Without an answer it makes do with the list it was built with.
+ * Reads the list when a page opens. It isn't built into the code: publishing a merchant then leaves the code as it was,
+ * and a page that a browser kept from before still shows what is published now.
  */
 export async function refresh() {
-  try {
-    const res = await fetch(`${import.meta.env.BASE_URL}published.json?${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
-    if (res.ok) published = await res.json();
-  } catch { /* No connection, or a development server without the file */ }
+  const file = `${import.meta.env.BASE_URL}published.json`;
+  const read = async (url: string, options: RequestInit) => {
+    const res = await fetch(url, options);
+    if (!res.ok) throw new Error(`The list of merchants answered ${res.status}`);
+    published = await res.json();
+  };
+  // If the newest one doesn't come, the browser's own copy will do
+  await read(`${file}?${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(5000) }).catch(() => read(file, { cache: 'force-cache' }));
 }
