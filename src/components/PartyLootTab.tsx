@@ -1,21 +1,19 @@
 import { useEffect, useState } from 'react';
 import OBR from '@owlbear-rodeo/sdk';
-import { Sparkles, X } from 'lucide-react';
-import { aiSettings, writeQuote } from '../ai/quoteWriter';
+import { X } from 'lucide-react';
 import { nameFromKey } from '../api/keys';
 import { download } from '../download';
 import { notifyError, send } from '../obr/commands';
 import { currentCards, mayChange, watchCards, type PlacedCard } from '../obr/cards';
 import { viewCenter } from '../obr/stall';
 import { useStore } from '../obr/useObrSync';
-import type { CardCommand, SrdItem } from '../types/quartermaster';
+import type { CardCommand } from '../types/quartermaster';
 import { formatCp } from '../pricing';
 import { toCsv, toRecords } from '../lootExport';
 
 export function PartyLootTab({ onOpen }: { onOpen: (key: string) => void }) {
   const { loot, items, isGM } = useStore();
   const [confirming, setConfirming] = useState(false);
-  const [writing, setWriting] = useState<string | null>(null);
   const [cards, setCards] = useState<PlacedCard[]>([]);
   const [permissions, setPermissions] = useState<string[]>([]);
   const [placing, setPlacing] = useState<string | null>(null);
@@ -24,14 +22,13 @@ export function PartyLootTab({ onOpen }: { onOpen: (key: string) => void }) {
     void OBR.room.getPermissions().then(setPermissions);
     return OBR.room.onPermissionsChange(setPermissions);
   }, []);
-  const ai = isGM ? aiSettings() : null;
   const me = { id: OBR.player.id, isGM };
 
-  async function dropCard(id: string, quote?: { text: string; by: string }) {
+  async function dropCard(id: string) {
     setPlacing(id);
     try {
       if (!(await OBR.scene.isReady())) throw new Error('The GM needs to open a scene first.');
-      await send({ type: 'card-drop', id, position: await viewCenter(), quote });
+      await send({ type: 'card-drop', id, position: await viewCenter() });
     } catch (e) {
       notifyError(e);
     } finally {
@@ -40,18 +37,6 @@ export function PartyLootTab({ onOpen }: { onOpen: (key: string) => void }) {
   }
   const change = (type: Exclude<CardCommand['type'], 'card-drop'>, id: string) => void send({ type, id }).catch(notifyError);
 
-  async function dropAiCard(id: string, item: SrdItem) {
-    setWriting(id);
-    try {
-      const quote = await writeQuote(item, ai!).catch((e: Error) => {
-        notifyError(new Error(`${e.message} The card has a ready-made quote instead.`));
-        return undefined;
-      });
-      await dropCard(id, quote);
-    } finally {
-      setWriting(null);
-    }
-  }
   if (!loot.length) return <p className="py-8 text-center text-pewter">The party's pack is empty. Purchases show up here for everyone.</p>;
 
   const spent = loot.reduce((n, e) => n + e.paidCp * e.count, 0);
@@ -76,12 +61,7 @@ export function PartyLootTab({ onOpen }: { onOpen: (key: string) => void }) {
                 <span className="block truncate font-medium hover:text-brass">{name}{e.count > 1 && <span className="price text-pewter"> ×{e.count}</span>}</span>
                 <span className="block truncate text-xs text-pewter">{e.purchasedBy} paid {formatCp(e.paidCp)}{e.count > 1 && ' each'}</span>
               </button>
-              <button className="btn btn-plain !py-1" disabled={!item || placing !== null} aria-label={`Drop item card for ${name}`} onClick={() => void dropCard(e.id)}>{ai ? 'Drop card' : 'Drop Item Card'}</button>
-              {ai && (
-                <button className="btn btn-plain !px-2 !py-1" disabled={!item || writing !== null} aria-label={`Drop item card for ${name} with an AI quote`} onClick={() => void dropAiCard(e.id, item)}>
-                  <Sparkles size={14} /> {writing === e.id ? 'Writing…' : 'AI quote'}
-                </button>
-              )}
+              <button className="btn btn-plain !py-1" disabled={!item || placing !== null} aria-label={`Drop item card for ${name}`} onClick={() => void dropCard(e.id)}>Drop Item Card</button>
               {isGM && <button className="btn-icon" aria-label={`Remove ${name} from the pack`} title="Remove from the pack" onClick={() => send({ type: 'loot-remove', id: e.id }).catch(notifyError)}><X size={16} /></button>}
               {placed.length > 0 && (
                 <div className="flex w-full items-center gap-2 border-t border-cream/10 pr-1 pt-2">

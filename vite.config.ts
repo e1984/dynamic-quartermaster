@@ -24,7 +24,7 @@ const POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
   "img-src 'self' data: blob:",
-  "connect-src 'self' https://www.dnd5eapi.co https://api.anthropic.com https://api.github.com https://raw.githubusercontent.com",
+  "connect-src 'self' https://www.dnd5eapi.co https://api.github.com https://raw.githubusercontent.com",
   "base-uri 'none'",
   "form-action 'none'",
 ].join('; ');

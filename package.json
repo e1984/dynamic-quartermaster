@@ -1,6 +1,6 @@
 {
   "name": "dynamic-quartermaster",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,7 +14,6 @@
     "template": "node scripts/make-template.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0",
     "@fontsource/cinzel": "^6.0.0",
     "@fontsource/inter": "^6.0.1",
     "@fontsource/jetbrains-mono": "^6.0.1",

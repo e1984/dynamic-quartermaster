@@ -8,6 +8,11 @@ import './index.css';
 import { App } from './App';
 import { Viewer } from './components/Viewer';
 
+// Earlier versions could save an Anthropic key here. That feature is gone, so the key goes too.
+try {
+  for (const old of ['quartermaster-ai', 'quartermaster-ai-quotes']) localStorage.removeItem(old);
+} catch { /* Storage is blocked, so nothing was saved */ }
+
 const picture = new URLSearchParams(location.search).get('picture');
 
 createRoot(document.getElementById('root')!).render(

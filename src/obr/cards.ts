@@ -49,8 +49,7 @@ export async function applyCard(cmd: CardCommand, { shop, loot }: RoomData, who:
       throw new ShopError("That item's details didn't load. Try again.");
     });
     const [dpi, titleUrl] = await Promise.all([OBR.scene.grid.getDpi(), findTitle(item.name)]);
-    const quote = (who.isGM && cmd.quote) || randomQuote(item);
-    const parts = buildItemCard(item, chosenUrl(shop, 'card', 'blacksmith'), { position, dpi, titleUrl, quote });
+    const parts = buildItemCard(item, chosenUrl(shop, 'card', 'blacksmith'), { position, dpi, titleUrl, quote: randomQuote(item) });
     const tag: CardTag = { entry: cmd.id, owner: who.id };
     // Replaces this person's last card for the item if they never showed it
     await remove(cards.filter((c) => !c.visible && c.owner === who.id));
