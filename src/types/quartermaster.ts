@@ -11,12 +11,13 @@ export interface ShopCost {
   unit: CoinUnit;
 }
 
-/** An SRD item loaded from the API. Never written to the room: it would not fit in Owlbear's 16 kB. */
+/** An item to show: loaded from the API and never written to the room, where it would not fit in Owlbear's 16 kB, or made from a Homebrew entry. */
 export interface SrdItem {
   key: string;
   name: string;
   source: Source;
-  ruleset: Ruleset;
+  /** null for homebrew */
+  ruleset: Ruleset | null;
   category: string;
   /** null when the SRD gives no price */
   baseCp: number | null;
@@ -31,6 +32,10 @@ export interface SrdItem {
   /** Set on "parent" magic items that only exist to list their variants */
   variantKeys: string[];
 }
+
+/** An item the GM made up. The room holds these, as no library knows them. */
+export interface Homebrew { key: string; name: string; priceCp: number; category: string; rarity?: string; weight?: number; description: string }
+export type PackedHomebrew = [name: string, priceCp: number, category: string, rarity: string | 0, weight: number, description: string];
 
 export interface StockEntry {
   key: string;
@@ -70,6 +75,8 @@ export type Command =
   | { type: 'shop'; patch: Partial<Pick<ShopState, 'name' | 'isOpen' | 'priceModifier'>> }
   | { type: 'item'; key: string; patch: Partial<Omit<StockEntry, 'key'>> }
   | { type: 'values'; changes: ValueChange[] }
+  /** Puts homebrew up for sale, or updates it. Without a stock number it keeps the one it had. */
+  | { type: 'homebrew'; items: [item: PackedHomebrew, stock: number | null][] }
   | { type: 'look'; slot: string; choice: string | null }
   | { type: 'remove'; key: string }
   | { type: 'buy'; key: string; expectedCp: number }

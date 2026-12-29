@@ -288,18 +288,63 @@ try {
   const csv = (text) => ({ name: 'prices.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
   const [tpl] = await Promise.all([page.waitForEvent('download'), btn(gm, 'Download template').click()]);
   const template = readFileSync(await tpl.path(), 'utf8');
-  assert.match(template, /^Name,Price \(gp\),Stock\r\n/);
-  assert.match(template, /\r\nLongsword,15,0\r\n/);
-  await gm.getByLabel('Price list file').setInputFiles(csv('Name,Price,Stock\nLongsword,"1,000 gp",4\nrope,7 sp,2\nMoon Cheese,1,\nClub,lots,\n'));
-  await gm.getByText('Saved 3 items. 1 updated in this stall.').waitFor();
+  assert.match(template, /^Name,Price \(gp\),Stock,Type,Rarity,Weight \(lb\),Description\r\n/);
+  assert.match(template, /\r\nLongsword,15,0,,,,\r\n/);
+  await gm.getByLabel('Price list file').setInputFiles(csv('Name,Price,Stock,Type,Rarity,Weight,Description\nLongsword,"1,000 gp",4\nrope,7 sp,2\nMoonpetal Tea,5,3,Potion,Uncommon,0.5,"Smells of rain.\nDrink it, and you regain 1d4 hit points."\nMoon Cheese,1,\nWarhamer,30,\nMystery,,2\nClub,lots,\n'));
+  await gm.getByText('Saved prices for 2 items. 1 updated in this stall.').waitFor();
   await p1.getByRole('tab', { name: 'Stall' }).click();
   await p1.locator('li', { hasText: 'Longsword' }).getByText('900 gp').waitFor();
   await gm.getByText('2 notes').click();
   await gm.getByText(/can't read the price "lots" for Club/).waitFor();
-  await gm.getByText('Not in this stall: rope, Moon Cheese').waitFor();
-  await gm.getByText('Your own prices').scrollIntoViewIfNeeded();
+  await gm.getByText('Not in this stall: rope').waitFor();
+  await gm.getByText('Your own prices and items').scrollIntoViewIfNeeded();
   await shot('prices', 'gm-pop');
   step('a CSV from the GM sets prices and stock, and reports what it could not use');
+
+  const what = (name) => gm.getByLabel(`What is ${name}?`);
+  assert.deepEqual(await Promise.all(['Moonpetal Tea', 'Moon Cheese', 'Warhamer', 'Mystery'].map((n) => what(n).inputValue())), ['add', 'add', 'meant', 'skip']);
+  await what('Warhamer').getByText("It's Warhammer").waitFor({ state: 'attached' });
+  await what('Moonpetal Tea').scrollIntoViewIfNeeded();
+  await shot('homebrew-review', 'gm-pop');
+  assert.equal((await shop()).inventory.length, 51); // Nothing goes on sale before the GM says so
+  await what('Moon Cheese').selectOption('skip');
+  await btn(gm, 'Done').click();
+  await gm.getByText('Added 1 new item to this stall. Saved prices for 1 item, 1 in this stall.').waitFor();
+  assert.equal((await shop()).inventory.length, 52);
+  await p1.locator('li', { hasText: 'Warhammer' }).getByText('27 gp').waitFor();
+  const teaRow = p1.locator('li', { hasText: 'Moonpetal Tea' });
+  await teaRow.getByText('45 sp').waitFor();
+  await teaRow.getByText('3 left').waitFor();
+  await btn(p1, 'Details for Moonpetal Tea').click();
+  await p1.getByText('Drink it, and you regain 1d4 hit points.').waitFor();
+  await shot('homebrew-detail', 'p1-pop');
+  await btn(p1, 'Close').click();
+  await btn(p1, 'Purchase Moonpetal Tea').click();
+  await toast('Greta', 'bought Moonpetal Tea');
+  await teaRow.getByText('2 left').waitFor();
+  await p1.getByRole('tab', { name: /pack/ }).click();
+  await btn(p1, 'Drop item card for Moonpetal Tea').click();
+  await until('homebrew card', () => room(() => {
+    const all = window.room.items.filter((i) => i.name?.startsWith('Moonpetal Tea'));
+    const texts = all.filter((i) => i.type === 'TEXT').map((i) => i.text.plainText);
+    return all.length === 4 && texts.includes('Moonpetal Tea') && texts.some((x) => /Rarity: Uncommon\nWeight: 0.5 lb\n\nSmells of rain\.\nDrink it/.test(x));
+  }));
+  await btn(p1, 'Remove the card for Moonpetal Tea').click();
+  await p1.getByRole('tab', { name: 'Stall' }).click();
+  // Importing the same item again updates it without asking
+  await gm.getByLabel('Price list file').setInputFiles(csv('Name,Price,Stock\nmoonpetal tea,8,\n'));
+  await teaRow.getByText('72 sp').waitFor();
+  await teaRow.getByText('2 left').waitFor();
+  assert.equal(await gm.getByLabel('New items').count(), 0);
+  const [again] = await Promise.all([page.waitForEvent('download'), btn(gm, 'Download template').click()]);
+  assert.match(readFileSync(await again.path(), 'utf8'), /\r\nMoonpetal Tea,8,2,Potion,Uncommon,0\.5,"Smells of rain\.\nDrink it, and you regain 1d4 hit points\."$/);
+  // Too much for the room is caught before it is sent
+  await gm.getByLabel('Price list file').setInputFiles(csv('Name,Price,Description\n' + Array.from({ length: 20 }, (_, i) => `Zorblax ${i},1,${'word '.repeat(95)}`).join('\n')));
+  await gm.getByRole('alert').getByText('of the space for homebrew').waitFor();
+  assert.ok(await btn(gm, 'Done').isDisabled());
+  await shot('homebrew-full', 'gm-pop');
+  await btn(gm, 'Cancel').click();
+  step('homebrew from the CSV is checked with the GM, then sold, bought and dropped as a card');
 
   await btn(gm, 'Pin Dagger').click();
   await until('pinned', async () => (await shop()).inventory.some((e) => e[3] === 1));
@@ -317,6 +362,16 @@ try {
     console.log(`  ${label} 2024: ${s.inventory.length} items, ${size} bytes`);
     await shot(`gm-${label.split(' ')[0].toLowerCase()}`, 'gm-pop');
   }
+  const brew = () => room(() => window.room.metadata['io.github.e1984.quartermaster/homebrew'].length);
+  assert.ok(!(await shop()).inventory.some((e) => String(e[0]).startsWith('hb:')));
+  assert.equal(await brew(), 1); // Still in the pack
+  await btn(gm, 'Blacksmith').click();
+  await until('homebrew is back', async () => (await shop()).inventory.some((e) => e[0] === 'hb:moonpetal-tea' && e[1] === 2));
+  await btn(gm, 'Details for Moonpetal Tea').waitFor();
+  await btn(gm, 'Arcane Oddities').click();
+  await until('Arcane Oddities again', async () => (await shop()).name === 'Arcane Oddities', 40000);
+  await loaded(gm);
+  step('homebrew waits with its merchant and comes back with it');
   assert.equal(await room(() => window.room.items[0].visible), false);
   assert.equal((await shop()).inventory.filter((e) => e[1] === 1).length, 20);
   await btn(gm, 'Forget my prices').click();

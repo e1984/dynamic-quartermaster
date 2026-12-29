@@ -1,19 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 import { normalize } from '../src/api/normalize';
 import { toCsv, toRecords } from '../src/lootExport';
-import { changesFor, parsePriceList } from '../src/priceList';
+import { homebrewBytes, homebrewItem, HOMEBREW_LIMIT, makeHomebrew, onShelf, packHomebrew, savedHomebrew, saveHomebrew } from '../src/homebrew';
+import { changesFor, closest, parsePriceList } from '../src/priceList';
 import { cardDescription, layoutCard, LINE_HEIGHT, TEXT_AREA } from '../src/obr/cardText';
 import { ALL_QUOTES, quotesFor, randomQuote } from '../src/data/quotes';
 import { ALL_SUMMARIES, summaryOf } from '../src/data/summaries';
 import { applyModifier, formatCp, rarityToCp } from '../src/pricing';
-import { applyCommand, EMPTY_SHOP, LOOT_KEY, packLoot, packShop, readLoot, readShop, SHOP_KEY, type RoomData } from '../src/state';
+import { applyCommand, EMPTY_SHOP, HOMEBREW_KEY, LOOT_KEY, packRoom, readRoom, packLoot, packShop, readLoot, readShop, SHOP_KEY, type RoomData } from '../src/state';
 import type { StockEntry } from '../src/types/quartermaster';
 
 const gm = { isGM: true, name: 'Greta' };
 const player = { isGM: false, name: 'Pip' };
 const entry = (key: string, over: Partial<StockEntry> = {}): StockEntry => ({ key, stock: -1, priceCp: null, pinned: false, ...over });
 const room = (inventory: StockEntry[], over = {}): RoomData => ({
-  shop: { ...EMPTY_SHOP, preset: 'blacksmith', name: 'Forge', isOpen: true, inventory, ...over }, loot: [],
+  shop: { ...EMPTY_SHOP, preset: 'blacksmith', name: 'Forge', isOpen: true, inventory, ...over }, loot: [], homebrew: [],
 });
 const buy = (key: string, expectedCp: number) => ({ type: 'buy', key, expectedCp }) as const;
 
@@ -180,5 +181,63 @@ describe('item cards', () => {
     expect(said('something-new')).toHaveLength(16);
     const card = layoutCard(normalize('24e:rope', { index: 'rope', name: 'Rope', desc: 'word '.repeat(95) }), said('rope')[0]);
     expect(card.title.height + card.body.height + card.quote!.height).toBeLessThan(TEXT_AREA.height);
+  });
+});
+
+describe('homebrew', () => {
+  const tea = makeHomebrew({ name: 'Moonpetal Tea', priceCp: 500, category: 'potion', rarity: 'Uncommon', weight: 0.5, description: 'Smells of rain.\n\nHeals 1d4.' })!;
+  const add = (items: [typeof tea, number | null][]) => ({ type: 'homebrew' as const, items: items.map(([h, n]) => [packHomebrew(h), n] as [ReturnType<typeof packHomebrew>, number | null]) });
+
+  it('reads the extra columns, and descriptions over several lines', () => {
+    const { list, problems } = parsePriceList('Name,Price (gp),Stock,Type,Rarity,Weight (lb),Description\nMoonpetal Tea,5,3,Potion,Uncommon,0.5 lb,"Smells of rain.\nHeals ""1d4"", slowly."\nClub,2\nOdd Rock,1,,,,heavy,\nLoose,1,,,,,"never closed\nMace,3');
+    expect(list.moonpetaltea).toEqual({ name: 'Moonpetal Tea', priceCp: 500, stock: 3, details: { category: 'Potion', rarity: 'Uncommon', weight: 0.5, description: 'Smells of rain.\nHeals "1d4", slowly.' } });
+    expect(list.club).toEqual({ name: 'Club', priceCp: 200, stock: undefined });
+    expect(list.mace.priceCp).toBe(300);
+    expect(problems).toEqual([expect.stringMatching(/^Line 5: .*"heavy" for Odd Rock/)]);
+    expect(Object.keys(parsePriceList('Name,Price\nЗелье,1\nМеч,2').list)).toHaveLength(2);
+  });
+  it('spots typos and shuffled words, not different items', () => {
+    const known = ['Potion of Healing', 'Longsword', 'Shortsword', 'Weapon, +1', 'Rope, silk (50 feet)', 'Club'];
+    expect(closest('Healing Potion', known)).toBe('Potion of Healing');
+    expect(closest('Longswrod', known)).toBe('Longsword');
+    for (const other of ['Weapon, +2', 'Moon Cheese', 'Potion of Flying', 'Clue Book']) expect(closest(other, known)).toBeNull();
+  });
+  it('is sold, bought and shown like any other item', () => {
+    let r = applyCommand(room([entry('24e:club')]), add([[tea, 1]]), gm, 'a', null);
+    expect(r.shop.inventory).toHaveLength(2);
+    const item = homebrewItem(tea.key, r.homebrew);
+    expect([item.name, item.baseCp, item.category, item.summary, item.description]).toEqual(['Moonpetal Tea', 500, 'Potion', 'Uncommon • Smells of rain.', ['Smells of rain.', 'Heals 1d4.']]);
+    r = applyCommand(r, buy(tea.key, 500), player, 'b', item.baseCp);
+    r = applyCommand(r, { type: 'remove', key: tea.key }, gm, 'c', null);
+    expect(r.homebrew).toEqual([tea]); // Still in the pack
+    expect(readRoom(JSON.parse(JSON.stringify(packRoom(r))))).toEqual(r);
+    expect(applyCommand(r, { type: 'loot-clear' }, gm, 'd', null).homebrew).toEqual([]);
+    expect(layoutCard(item).body.text).toContain('Heals 1d4.');
+    expect(quotesFor(item).length).toBeGreaterThan(5);
+  });
+  it('is only for the GM, and has a fixed share of the room', () => {
+    expect(() => applyCommand(room([]), add([[tea, 1]]), player, 'a', null)).toThrow(/Only the GM/);
+    const many = Array.from({ length: 20 }, (_, i) => [makeHomebrew({ name: `Tome ${i}`, priceCp: 1, description: 'word '.repeat(100) })!, null] as [typeof tea, null]);
+    expect(homebrewBytes(many.map(([h]) => h))).toBeGreaterThan(HOMEBREW_LIMIT);
+    expect(() => applyCommand(room([]), add(many), gm, 'a', null)).toThrow(/more homebrew than/);
+  });
+  it('stays through a restock, and leaves with its merchant unless pinned', () => {
+    const r = applyCommand(room([entry('24e:club')]), add([[tea, 2]]), gm, 'a', null);
+    const stock = (preset: string) => applyCommand(r, { type: 'stock', preset, name: 'X', ruleset: '2024', inventory: [entry('24e:mace')] }, gm, 'b', null);
+    expect(stock(r.shop.preset!).homebrew).toEqual([tea]);
+    expect(stock('arcane').homebrew).toEqual([]);
+    const shelf = onShelf([entry(tea.key, { stock: 2, priceCp: 900 })], r.homebrew);
+    saveHomebrew('room/a', shelf);
+    expect(savedHomebrew('room/a')).toEqual([{ item: { ...tea, priceCp: 900 }, stock: 2 }]);
+    expect(savedHomebrew('room/b')).toEqual([]);
+    expect(onShelf([entry(tea.key, { pinned: true })], r.homebrew)).toEqual([]);
+  });
+  it('cleans up what it reads from the room, and refuses nonsense', () => {
+    const bad = [null, 'x', ['', 5], ['Free', 0], ['Tea', 1.5], ['???', 5], [`  Big\u0000 ${'x'.repeat(99)}`, 5, 7, {}, -3, 'a\u0007b']];
+    const { homebrew } = readRoom({ [HOMEBREW_KEY]: bad });
+    expect(homebrew).toHaveLength(1);
+    expect(homebrew[0].name.length).toBeLessThanOrEqual(48);
+    expect(homebrew[0]).toMatchObject({ category: 'Gear', description: 'ab' });
+    expect(homebrew[0].weight).toBeUndefined();
   });
 });

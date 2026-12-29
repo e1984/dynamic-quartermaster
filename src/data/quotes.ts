@@ -767,7 +767,7 @@ export const ALL_QUOTES = [...GROUPS.map(([, block]) => block), MAGIC, GEAR].map
 
 /** Everything someone might say about this item. */
 export function quotesFor(item: Pick<SrdItem, 'key' | 'source'>): Quote[] {
-  const index = item.key.slice(4);
+  const index = item.key.slice(item.key.indexOf(':') + 1);
   const named = (words: string) => new RegExp(`(^|-)(${words.replaceAll(' ', '|')})s?(-|$)`).test(index);
   return parse(GROUPS.find(([words]) => named(words))?.[1] ?? (item.source === 'magic-items' ? MAGIC : GEAR));
 }

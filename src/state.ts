@@ -1,10 +1,12 @@
-import { parseKey } from './api/keys';
+import { isHomebrew, parseKey } from './api/keys';
+import { HOMEBREW_LIMIT, homebrewBytes, inUse, mergeHomebrew, packHomebrew, unpackHomebrew } from './homebrew';
 import { applyModifier } from './pricing';
-import type { Command, LootEntry, PresetId, ShopState, StockEntry } from './types/quartermaster';
+import type { Command, Homebrew, LootEntry, PresetId, ShopState, StockEntry } from './types/quartermaster';
 
 export const NAMESPACE = 'io.github.e1984.quartermaster';
 export const SHOP_KEY = `${NAMESPACE}/state`;
 export const LOOT_KEY = `${NAMESPACE}/loot`;
+export const HOMEBREW_KEY = `${NAMESPACE}/homebrew`;
 export const STALL_KEY = `${NAMESPACE}/stall`;
 export const CARD_KEY = `${NAMESPACE}/card`;
 export const CHANNEL = { command: `${NAMESPACE}/command`, reply: `${NAMESPACE}/reply`, purchase: `${NAMESPACE}/purchase` };
@@ -42,7 +44,7 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const whole = (v: unknown, least: number): v is number => Number.isSafeInteger(v) && (v as number) >= least;
 const isKey = (v: unknown): v is string => {
   try {
-    return typeof v === 'string' && !!parseKey(v);
+    return typeof v === 'string' && (isHomebrew(v) || !!parseKey(v));
   } catch {
     return false;
   }
@@ -80,25 +82,37 @@ export function readLoot(metadata: Record<string, unknown>): LootEntry[] {
   });
 }
 
-export interface RoomData { shop: ShopState; loot: LootEntry[] }
+export const readHomebrew = (metadata: Record<string, unknown>): Homebrew[] => mergeHomebrew(list(metadata[HOMEBREW_KEY]).flatMap((p) => unpackHomebrew(p) ?? []));
+
+export interface RoomData { shop: ShopState; loot: LootEntry[]; homebrew: Homebrew[] }
+export const readRoom = (metadata: Record<string, unknown>): RoomData => ({ shop: readShop(metadata), loot: readLoot(metadata), homebrew: readHomebrew(metadata) });
+export const packRoom = ({ shop, loot, homebrew }: RoomData) => ({ [SHOP_KEY]: packShop(shop), [LOOT_KEY]: packLoot(loot), [HOMEBREW_KEY]: homebrew.map(packHomebrew) });
 export interface Sender { isGM: boolean; name: string }
 
 /** A problem worth showing to the person who caused it. */
 export class ShopError extends Error {}
 
 /**
- * Apply one command. `baseCp` is the SRD price of the item in a "buy" command.
+ * Apply one command. `baseCp` is the listed price of the item in a "buy" command.
  * The sender's role comes from Owlbear, never from the message itself.
  */
 export function applyCommand(room: RoomData, cmd: Command, sender: Sender, id: string, baseCp: number | null, now = Date.now()): RoomData {
+  const added = cmd.type === 'homebrew' && sender.isGM ? list(cmd.items).flatMap((e) => unpackHomebrew(list(e)[0]) ?? []) : [];
+  const { shop, loot } = change(room, cmd, sender, id, baseCp, now);
+  const homebrew = inUse(mergeHomebrew(room.homebrew, added), shop.inventory, loot);
+  if (added.length && homebrewBytes(homebrew) > HOMEBREW_LIMIT) throw new ShopError("That's more homebrew than the room can hold. Add fewer items, or shorten some descriptions.");
+  return { shop, loot, homebrew };
+}
+
+function change(room: RoomData, cmd: Command, sender: Sender, id: string, baseCp: number | null, now: number): Omit<RoomData, 'homebrew'> {
   const { shop, loot } = room;
   if (cmd.type !== 'buy' && !sender.isGM) throw new ShopError('Only the GM can do that.');
 
   switch (cmd.type) {
     case 'stock': {
-      const pinned = shop.inventory.filter((e) => e.pinned);
-      const kept = new Set(pinned.map((e) => e.key));
       const samePreset = cmd.preset === shop.preset;
+      const pinned = shop.inventory.filter((e) => e.pinned || (samePreset && isHomebrew(e.key)));
+      const kept = new Set(pinned.map((e) => e.key));
       return {
         loot,
         shop: {
@@ -133,6 +147,17 @@ export function applyCommand(room: RoomData, cmd: Command, sender: Sender, id: s
           }),
         },
       };
+    }
+    case 'homebrew': {
+      if (!shop.preset) throw new ShopError('Set up a stall first.');
+      const inventory = new Map(shop.inventory.map((e) => [e.key, e]));
+      for (const e of list(cmd.items)) {
+        const [packed, amount] = list(e), item = unpackHomebrew(packed);
+        if (!item) continue;
+        const old = inventory.get(item.key);
+        inventory.set(item.key, { key: item.key, stock: whole(amount, -1) ? amount : old?.stock ?? -1, priceCp: null, pinned: old?.pinned ?? false });
+      }
+      return { loot, shop: { ...shop, inventory: [...inventory.values()] } };
     }
     case 'look': {
       const { [cmd.slot]: _, ...look } = shop.look;

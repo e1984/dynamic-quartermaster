@@ -29,7 +29,7 @@ export function ItemDetailModal({ itemKey, onClose }: { itemKey: string; onClose
       <div className="flex items-start gap-2 border-b border-cream/10 p-4 pb-3">
         <div className="min-w-0 flex-1">
           <h2 id="item-name" className="font-display text-lg font-semibold leading-tight">{name}</h2>
-          {item && <p className="mt-1 text-xs text-pewter">{item.category} · {item.ruleset} rules{item.weight ? ` · ${item.weight} lb` : ''}</p>}
+          {item && <p className="mt-1 text-xs text-pewter">{item.category}{item.ruleset && ` · ${item.ruleset} rules`}{item.weight ? ` · ${item.weight} lb` : ''}</p>}
         </div>
         <button className="btn-icon" aria-label="Close" onClick={() => ref.current?.close()}><X size={18} /></button>
       </div>

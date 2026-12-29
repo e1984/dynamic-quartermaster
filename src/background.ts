@@ -5,11 +5,12 @@
  */
 import OBR from '@owlbear-rodeo/sdk';
 import { fetchItem } from './api/dnd5eClient';
-import { nameFromKey } from './api/keys';
+import { isHomebrew, nameFromKey } from './api/keys';
+import { homebrewItem } from './homebrew';
 import { applyCard, dropOrphans, hasStrays, isCardCommand, matchParts } from './obr/cards';
 import { sentByGM, type CommandMessage, type ReplyMessage } from './obr/commands';
 import { syncStalls } from './obr/stall';
-import { applyCommand, CHANNEL, LOOT_KEY, packLoot, packShop, readLoot, readShop, ROOM_LIMIT, SHOP_KEY, ShopError, STALL_KEY } from './state';
+import { applyCommand, CHANNEL, packRoom, readRoom, readShop, ROOM_LIMIT, ShopError, STALL_KEY } from './state';
 
 interface PurchaseNotice { connectionId: string; buyer: string; item: string }
 
@@ -35,23 +36,25 @@ async function handle({ id, command }: CommandMessage, connectionId: string) {
     if (!sender) throw new ShopError('You seem to have left the room. Try again.');
 
     if (isCardCommand(command)) {
-      const metadata = await OBR.room.getMetadata();
-      await applyCard(command, { shop: readShop(metadata), loot: readLoot(metadata) }, { id: sender.id, isGM: sender.role === 'GM' });
+      await applyCard(command, readRoom(await OBR.room.getMetadata()), { id: sender.id, isGM: sender.role === 'GM' });
       return void (await reply());
     }
 
     let itemName = '';
     let baseCp: number | null = null;
-    if (command.type === 'buy' && readShop(await OBR.room.getMetadata()).inventory.some((e) => e.key === command.key)) {
-      const item = await fetchItem(command.key).catch(() => null);
-      itemName = item?.name ?? nameFromKey(command.key);
-      baseCp = item?.baseCp ?? null;
+    if (command.type === 'buy') {
+      const now = readRoom(await OBR.room.getMetadata());
+      if (now.shop.inventory.some((e) => e.key === command.key)) {
+        const item = isHomebrew(command.key) ? homebrewItem(command.key, now.homebrew) : await fetchItem(command.key).catch(() => null);
+        itemName = item?.name ?? nameFromKey(command.key);
+        baseCp = item?.baseCp ?? null;
+      }
     }
 
     const metadata = await OBR.room.getMetadata();
-    const before = { shop: readShop(metadata), loot: readLoot(metadata) };
+    const before = readRoom(metadata);
     const after = applyCommand(before, command, { isGM: sender.role === 'GM', name: sender.name.slice(0, 60) }, id, baseCp);
-    const update = { [SHOP_KEY]: packShop(after.shop), [LOOT_KEY]: packLoot(after.loot) };
+    const update = packRoom(after);
     const size = new TextEncoder().encode(JSON.stringify({ ...metadata, ...update })).length;
     const shrinking = command.type === 'remove' || command.type.startsWith('loot-');
     if (size > ROOM_LIMIT && !shrinking) {

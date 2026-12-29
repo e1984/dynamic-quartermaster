@@ -74,6 +74,13 @@ export const fetchCategory = (ruleset: Ruleset, category: string) =>
     toKeys(ruleset, (await get<{ equipment: Listed[] }>(`/api/${ruleset}/equipment-categories/${category}`)).equipment),
   );
 
+/** Every item name in both rulesets, newest rules first */
+export const fetchNames = () =>
+  cached('names', async () => {
+    const lists = await Promise.all((['2024', '2014'] as const).flatMap((r) => ['equipment', 'magic-items'].map((s) => get<{ results: { name: string }[] }>(`/api/${r}/${s}`))));
+    return [...new Set(lists.flatMap((l) => l.results.map((i) => i.name)))];
+  });
+
 export const fetchMagicIndex = (ruleset: Ruleset) =>
   cached(`${ruleset}/magic-items`, async () =>
     toKeys(ruleset, (await get<{ results: Listed[] }>(`/api/${ruleset}/magic-items`)).results),

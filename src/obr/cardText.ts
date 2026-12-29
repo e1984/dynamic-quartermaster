@@ -14,6 +14,9 @@ const font = (name: string, weight: number, widths: string): Font => ({ name, we
 export const TITLE_FONT = font('Dancing Script', 700, '26 29 27 72 56 74 67 16 29 31 42 44 22 51 24 35 66 39 60 54 51 51 59 44 56 60 25 25 33 52 34 46 61 63 65 57 69 53 52 58 66 50 44 64 61 81 67 65 56 73 62 57 54 75 67 95 71 71 68 44 60 46 21 89 14 44 41 33 49 34 33 40 49 24 23 46 24 66 47 37 41 42 36 35 29 44 41 63 43 40 33 30 29 30 48');
 export const BODY_FONT = font('Roboto', 400, '25 26 32 62 56 73 62 17 34 35 43 57 20 28 26 41 56 56 56 56 56 56 56 56 56 56 24 21 51 55 52 47 90 65 62 65 66 57 55 68 71 27 55 63 54 87 71 69 63 69 62 59 60 65 64 89 63 60 60 27 41 27 42 45 31 54 56 52 56 53 35 56 55 24 24 51 24 88 55 57 56 57 34 52 33 55 48 75 50 47 50 34 24 34 68');
 
+/** Names without a ready-made picture are plain text in a font Owlbear has. Bold letters are a little wider. */
+export const PLAIN_TITLE_FONT: Font = { ...BODY_FONT, weight: 700, widths: BODY_FONT.widths.map((w) => w * 1.07) };
+
 const textWidth = (text: string, { widths }: Font) => [...text].reduce((sum, c) => sum + (widths[c.charCodeAt(0) - 32] ?? 60) / 100, 0);
 
 /** Break text into the lines it takes in a box `ems` wide. */
@@ -39,12 +42,14 @@ export function wrap(text: string, ems: number, f: Font): string[] {
 }
 const linesAt = (text: string, size: number, f: Font) => wrap(text, (TEXT_AREA.width * 0.97) / size, f);
 
-export function layoutTitle(name: string) {
+export function layoutTitle(name: string, f = TITLE_FONT) {
+  // Plain letters look bigger than script ones
+  const [one, two] = f === TITLE_FONT ? [[0.27, 0.24, 0.21], [0.24, 0.21, 0.18]] : [[0.2, 0.185, 0.17], [0.185, 0.17, 0.155]];
   const size =
-    [0.27, 0.24, 0.21].find((s) => linesAt(name, s, TITLE_FONT).length === 1) ??
-    [0.24, 0.21, 0.18].find((s) => linesAt(name, s, TITLE_FONT).length <= 2) ??
+    one.find((s) => linesAt(name, s, f).length === 1) ??
+    two.find((s) => linesAt(name, s, f).length <= 2) ??
     0.14;
-  const lines = linesAt(name, size, TITLE_FONT);
+  const lines = linesAt(name, size, f);
   return { text: name, size, lines, height: lines.length * size * LINE_HEIGHT };
 }
 
@@ -87,13 +92,13 @@ const QUOTE_GAP = 0.08;
  * Lay out an item's name, facts, description and what someone said about it.
  * Long ones get smaller text, then a bigger card. Sizes are before `scale`.
  */
-export function layoutCard(item: SrdItem, quote?: Quote) {
-  const title = layoutTitle(item.name);
+export function layoutCard(item: SrdItem, quote?: Quote, titleFont = TITLE_FONT) {
+  const title = layoutTitle(item.name, titleFont);
   const room = TEXT_AREA.height - title.height - TITLE_GAP;
 
   const about = cardDescription(item);
   const facts = item.stats.filter(([label]) => label !== 'Contents').map(([label, value]) => `${label}: ${value}`);
-  if (!facts.length && !about && item.summary) facts.push(item.summary);
+  if (!facts.length && !about && item.summary && (item.ruleset || item.summary !== item.category)) facts.push(item.summary);
   if (item.weight && !item.stats.some(([label]) => label === 'Weight')) facts.push(`Weight: ${item.weight} lb`);
   const text = [facts.join('\n'), about].filter(Boolean).join('\n\n');
   const said = quote ? `${quote.text}\n${quote.by}` : '';

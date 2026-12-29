@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import OBR from '@owlbear-rodeo/sdk';
 import { Plus, Settings2 } from 'lucide-react';
 import { fetchItem } from '../api/dnd5eClient';
 import { buildInventory, OFFERED, presetLabel, stockOf } from '../api/presets';
 import { notifyError, send } from '../obr/commands';
 import { useStore } from '../obr/useObrSync';
+import { onShelf, packHomebrew, savedHomebrew, saveHomebrew } from '../homebrew';
 import { changesFor, loadPriceList } from '../priceList';
 import type { PresetId, Ruleset, SrdItem, StockEntry } from '../types/quartermaster';
 
@@ -37,7 +39,23 @@ export function ShopPresets() {
       const kind = stockOf(preset);
       if (!kind) throw new Error('This merchant has left town. Choose another one.');
       const inventory = await withMyPrices(await buildInventory(kind, rules, magic));
+      // Someone may have bought something while the new stock was loading
+      const { shop: left, homebrew } = useStore.getState();
+      const moving = preset !== left.preset;
+      const shelf = (p: PresetId) => `${OBR.room.id}/${p}`;
+      if (moving && left.preset) {
+        // Anything still saved here couldn't be put back last time, so it isn't in the room
+        const now = onShelf(left.inventory, homebrew);
+        const here = new Set(left.inventory.map((e) => e.key));
+        saveHomebrew(shelf(left.preset), [...savedHomebrew(shelf(left.preset)).filter((s) => !here.has(s.item.key)), ...now]);
+      }
       await send({ type: 'stock', preset, name: presetLabel(preset), ruleset: rules, inventory });
+      if (moving) {
+        const pinned = new Set(left.inventory.filter((e) => e.pinned).map((e) => e.key));
+        const back = savedHomebrew(shelf(preset)).filter((s) => !pinned.has(s.item.key));
+        if (back.length) await send({ type: 'homebrew', items: back.map((s) => [packHomebrew(s.item), s.stock]) });
+        saveHomebrew(shelf(preset), []);
+      }
     } catch (e) {
       notifyError(e instanceof TypeError ? new Error("The item library can't be reached. Check your connection and try again.") : e);
     } finally {

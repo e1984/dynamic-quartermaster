@@ -125,4 +125,4 @@ export function normalize(key: string, raw: RawItem): SrdItem {
   };
 }
 
-const clip = (s: string) => (s.length > 80 ? `${s.slice(0, 78).replace(/\s+\S*$/, '')}…` : s);
+export const clip = (s: string, max = 80) => (s.length > max ? `${s.slice(0, max - 2).replace(/\s+\S*$/, '')}…` : s);

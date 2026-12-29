@@ -27,21 +27,26 @@ Stalls on maps load their picture from this address, so renaming the repository 
 
 To host it elsewhere, run `npm run build` and upload `dist` to any HTTPS static host that allows cross-origin requests. Set `BASE_PATH` (for example `/shop/`) if it sits under a sub-path.
 
-## Your own prices
+## Your own prices and items
 
-The GM can import a CSV or text file under "Your own prices". Use **Download template** to get the current stall as a spreadsheet, edit it, and import it again.
+The GM can import a CSV or text file under "Your own prices and items". Use **Download template** to get the current stall as a spreadsheet, edit it, and import it again.
 
 ```text
-Name,Price (gp),Stock
+Name,Price (gp),Stock,Type,Rarity,Weight (lb),Description
 Longsword,20,3
 "Horse, riding","1,500 gp",unlimited
+Moonpetal Tea,5,2,Potion,Uncommon,0.5,"Smells of rain. Drink it, and you regain 1d4 hit points."
 ```
 
 - Columns can be in any order when there is a header row. Without one they are name, price, stock.
 - A price without a coin is gold. A blank cell leaves that value alone.
 - Lines such as `Longsword: 20 gp` work too.
-- Names must match an SRD item; punctuation and capitals don't matter. Anything unmatched is listed, not added.
-- The list is saved in the GM's browser and applies to every stall stocked from then on. Browsers can't watch a file, so import it again after editing.
+- Names are matched to SRD items; punctuation and capitals don't matter.
+- The GM is asked about every name the SRD doesn't have: a new homebrew item, a likely typo ("It's Warhammer"), or leave it out. Nothing new goes on sale without that.
+- A homebrew item needs a price. Type, rarity, weight and description are optional, and fill in its details and item card. SRD items ignore those four columns.
+- The prices are saved in the GM's browser and apply to every stall stocked from then on. Browsers can't watch a file, so import it again after editing.
+
+Homebrew belongs to the stall it was added to. It stays through a restock, and waits in the GM's browser while another merchant is out. Importing it again updates it; blank cells leave things alone. Everyone in the room needs its details, so they are kept in the room's storage: homebrew gets 6 kB of the 16 kB that all extensions share, names stop at 48 characters and descriptions at 500. Its name on a card is plain text, as the script names are pictures made ahead of time by `npm run titles`.
 
 ## Artwork
 
@@ -108,7 +113,7 @@ A dropped card starts hidden on the map. The person who placed it, a GM, or a pl
 
 ## How it works
 
-- **Room data:** Owlbear allows 16 kB per room across all extensions, so the room holds only item keys, stock, price changes and the pack. Each browser loads item details from dnd5eapi.co and caches them for 30 days.
+- **Room data:** Owlbear allows 16 kB per room across all extensions, so the room holds only item keys, stock, price changes, the pack and homebrew. Each browser loads item details from dnd5eapi.co and caches them for 30 days.
 - **One writer:** every change is sent to the background page of one GM client, which applies them in order. A GM must be in the room for purchases to work, but doesn't need the window open.
 - **Visibility:** a closed shop is hidden in the interface, not encrypted. A player with developer tools could read its item list.
 - **Stables:** the 2024 data has no mounts or tack, so both rulesets sell the 2014 list, without ships.

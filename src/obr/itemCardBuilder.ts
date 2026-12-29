@@ -1,7 +1,7 @@
 import { buildImage, buildLabel, buildText, type Item } from '@owlbear-rodeo/sdk';
 import type { Quote } from '../data/quotes';
 import type { SrdItem } from '../types/quartermaster';
-import { BODY_FONT, CARD, layoutCard, LINE_HEIGHT, TEXT_AREA, TITLE_FONT, TITLE_GAP, titleFile } from './cardText';
+import { BODY_FONT, CARD, layoutCard, LINE_HEIGHT, PLAIN_TITLE_FONT, TEXT_AREA, TITLE_FONT, TITLE_GAP, titleFile } from './cardText';
 
 interface Place {
   position: { x: number; y: number };
@@ -14,7 +14,7 @@ interface Place {
 
 /** `cardUrl` is the parchment art; without it the card is a plain label. */
 export function buildItemCard(item: SrdItem, cardUrl: string | null, { position, dpi, titleUrl, quote: said }: Place): Item[] {
-  const { title, body, quote, scale } = layoutCard(item, said);
+  const { title, body, quote, scale } = layoutCard(item, said, titleUrl ? TITLE_FONT : PLAIN_TITLE_FONT);
   const unit = dpi * scale;
   if (!cardUrl) {
     return [
@@ -81,7 +81,7 @@ export function buildItemCard(item: SrdItem, cardUrl: string | null, { position,
         .locked(true)
         .disableHit(true)
         .build()
-    : write(title, TEXT_AREA.top, TITLE_FONT, '#5A2A1E', 'CENTER');
+    : write(title, TEXT_AREA.top, PLAIN_TITLE_FONT, '#5A2A1E', 'CENTER');
   return [
     card,
     heading,

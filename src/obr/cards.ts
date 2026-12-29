@@ -1,7 +1,9 @@
 import OBR, { type Item } from '@owlbear-rodeo/sdk';
 import { fetchItem } from '../api/dnd5eClient';
+import { isHomebrew } from '../api/keys';
 import { chosenUrl } from '../art';
 import { randomQuote } from '../data/quotes';
+import { homebrewItem } from '../homebrew';
 import { CARD_KEY, ShopError, type RoomData } from '../state';
 import type { CardCommand, Command } from '../types/quartermaster';
 import { buildItemCard, findTitle } from './itemCardBuilder';
@@ -34,7 +36,7 @@ async function remove(cards: PlacedCard[]) {
  * Runs only in the keeper GM's browser, because Owlbear lets only GMs hide and show things.
  * It builds the card itself, so a player can't use this to put anything else on the map.
  */
-export async function applyCard(cmd: CardCommand, { shop, loot }: RoomData, who: { id: string; isGM: boolean }) {
+export async function applyCard(cmd: CardCommand, { shop, loot, homebrew }: RoomData, who: { id: string; isGM: boolean }) {
   if (!(await OBR.scene.isReady())) throw new ShopError('The GM needs to open a scene first.');
   const [permissions, items] = await Promise.all([OBR.room.getPermissions(), OBR.scene.items.getItems()]);
   const cards = cardsIn(items).filter((c) => c.entry === cmd.id);
@@ -45,7 +47,7 @@ export async function applyCard(cmd: CardCommand, { shop, loot }: RoomData, who:
     if (!entry) throw new ShopError('That item is no longer in the pack.');
     const position = { x: Number(cmd.position?.x), y: Number(cmd.position?.y) };
     if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) throw new ShopError("The card couldn't be placed. Try again.");
-    const item = await fetchItem(entry.key).catch(() => {
+    const item = isHomebrew(entry.key) ? homebrewItem(entry.key, homebrew) : await fetchItem(entry.key).catch(() => {
       throw new ShopError("That item's details didn't load. Try again.");
     });
     const [dpi, titleUrl] = await Promise.all([OBR.scene.grid.getDpi(), findTitle(item.name)]);
