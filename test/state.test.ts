@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { normalize } from '../src/api/normalize';
 import { toCsv, toRecords } from '../src/lootExport';
 import { changesFor, parsePriceList } from '../src/priceList';
 import { cardDescription, layoutCard, LINE_HEIGHT, TEXT_AREA } from '../src/obr/cardText';
-import { ALL_QUOTES, quotesFor } from '../src/data/quotes';
+import { ALL_QUOTES, quotesFor, randomQuote } from '../src/data/quotes';
 import { ALL_SUMMARIES, summaryOf } from '../src/data/summaries';
 import { applyModifier, formatCp, rarityToCp } from '../src/pricing';
 import { applyCommand, EMPTY_SHOP, packShop, readShop, SHOP_KEY, type RoomData } from '../src/state';
@@ -137,15 +137,29 @@ describe('item cards', () => {
     expect(summaryOf('14m:bag-of-holding')).toMatch(/always weighs 15 pounds/);
     for (const [name, text] of ALL_SUMMARIES) expect(text.split(/\s+/).length, name).toBeLessThanOrEqual(100);
   });
+  it('use every quote for an item before repeating one', () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) });
+    const wand = { key: '24m:wand-of-secrets', source: 'magic-items' } as const;
+    const all = quotesFor(wand).length;
+    const said = Array.from({ length: all * 2 }, () => randomQuote(wand).text);
+    expect(new Set(said.slice(0, all)).size).toBe(all);
+    expect(said.slice(all)).toEqual(said.slice(0, all));
+    vi.unstubAllGlobals();
+    expect(randomQuote(wand).text).toMatch(/^“/);
+  });
   it('carry a quote that suits the item and fits under the text', () => {
-    for (const { text, by } of ALL_QUOTES.flat()) {
+    const every = ALL_QUOTES.flat();
+    expect(new Set(every.map((q) => q.text)).size).toBe(every.length);
+    for (const { text, by } of every) {
+      expect(text.split(' ').length, text).toBeLessThanOrEqual(30);
       expect(text).toMatch(/^“.+”$/);
       expect(by).toMatch(/^— .+, (human|elf|half-elf|dwarf|halfling|gnome|half-orc|tiefling|dragonborn|goliath|goblin|kobold) .+, aged \d+$/);
     }
     const said = (index: string) => quotesFor({ key: `24m:${index}`, source: 'magic-items' });
     expect(said('ring-of-the-ram')).toEqual(said('ring-of-warmth'));
     expect(said('ring-mail')).toEqual(said('plate-armor'));
-    expect(said('something-new')).toHaveLength(6);
+    expect(said('something-new')).toHaveLength(16);
     const card = layoutCard(normalize('24e:rope', { index: 'rope', name: 'Rope', desc: 'word '.repeat(95) }), said('rope')[0]);
     expect(card.title.height + card.body.height + card.quote!.height).toBeLessThan(TEXT_AREA.height);
   });

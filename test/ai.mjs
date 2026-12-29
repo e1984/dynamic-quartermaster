@@ -31,7 +31,7 @@ try {
   step('a bad key is refused by the real Anthropic and not saved');
 
   const sent = [];
-  let respond = () => ({ json: message({ quote: 'It sang once, at Harrow Bridge, and I have been', name: 'Bree Ashdown', trade: 'retired drummer' }) });
+  let respond = () => ({ json: message({ quotes: [{ speaker: 1, quote: 'It sang once, at Harrow Bridge, and I have been', name: 'Bree Ashdown', trade: 'retired drummer' }, { speaker: 2, quote: 'blah '.repeat(40), name: 'Windbag', trade: 'orator' }, { speaker: 3, quote: 'Still sharp.', name: 'Odd Tam', trade: 'cook' }] }) });
   const message = (answer, stop_reason = 'end_turn') => ({ id: 'msg', type: 'message', role: 'assistant', model: 'big-opus', content: [{ type: 'text', text: JSON.stringify(answer) }], stop_reason, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } });
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   const yes = { supported: true };
@@ -63,14 +63,19 @@ try {
   const { body, headers } = sent[0];
   assert.equal(body.model, 'big-opus');
   assert.equal(body.fallbacks, 'default');
-  assert.match(body.messages[0].content, /Longsword[^]*Speaker: [^]*Shape: [^]*Mood: /);
+  assert.match(body.messages[0].content, /Longsword[^]*Examples from the collection:\n“[^]*Speakers:\n1\. [^]*Shape: [^]*At most \d+ words/);
   assert.equal(headers.authorization, 'Bearer sk-ant-good');
   assert.ok(!(await page.evaluate(() => JSON.stringify([window.room.metadata, window.room.items, window.room.toasts]))).includes('sk-ant'), 'the key never reaches the room');
   assert.equal(await btn(p1, 'Drop item card for Longsword with an AI quote').count(), 0);
   if (process.env.SHOTS) await page.locator('iframe[name="gm-pop"]').screenshot({ path: `${process.env.SHOTS}/ai-pack.png` });
   step('the GM drops a card with a fresh quote; the key stays out of the room and players have no button');
 
-  for (const [n, bad, why] of [[2, () => ({ json: message({}, 'refusal') }), 'No quote came back'], [3, () => ({ status: 400, json: { type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low' } } }), 'out of credit']]) {
+  await ai.click();
+  assert.match(await drops(2), /^“Still sharp\.”\n— Odd Tam, /);
+  assert.equal(sent.length, 1);
+  step('the next card uses a spare from the same request, skipping one that ran too long');
+
+  for (const [n, bad, why] of [[3, () => ({ json: message({}, 'refusal') }), 'No quote came back'], [4, () => ({ status: 400, json: { type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low' } } }), 'out of credit']]) {
     respond = bad;
     await ai.click();
     assert.match(await drops(n), /^“[^]+”\n— /);

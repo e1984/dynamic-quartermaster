@@ -28,7 +28,7 @@ export function AiQuotesSection() {
       <h3 className="text-[13px] font-medium">AI quotes</h3>
       {settings ? (
         <>
-          <p className="mt-1 text-xs leading-relaxed text-pewter">On. In the party's pack, choose “AI quote” to drop a card with a freshly written quote. Each one is billed to your Anthropic account.</p>
+          <p className="mt-1 text-xs leading-relaxed text-pewter">On. In the party's pack, choose “AI quote” to drop a card with a freshly written quote. Each request is billed to your Anthropic account and brings about six quotes. The spares go on that item's next cards for free.</p>
           <div className="mt-2 flex gap-2">
             <select
               aria-label="Claude model" className="field min-w-0 flex-1 !bg-espresso" value={settings.writer.id}

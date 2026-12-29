@@ -1,14 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { toQuote } from '../src/ai/quoteWriter';
+import { MAX_WORDS, toQuotes } from '../src/ai/quoteWriter';
+
+const speakers = [{ race: 'gnome', age: 212 }, { race: 'elf', age: 200 }];
+const good = { speaker: 1, quote: 'x', name: 'A', trade: 'b' };
 
 describe('AI quotes', () => {
-  it('become a card quote in the usual form', () => {
-    expect(toQuote({ quote: ' “It hums,\nthen—” ', name: 'Odd Tam', trade: 'ferry keeper' }, 'gnome', 212)).toEqual({ text: '“It hums, then—”', by: '— Odd Tam, gnome ferry keeper, aged 212' });
-    expect(toQuote({ quote: '"Rope?" "No." "Rope."', name: 'A', trade: 'b' }, 'elf', 200).text).toBe('“"Rope?" "No." "Rope."”');
+  it('become card quotes in the usual form, matched to their speakers', () => {
+    expect(toQuotes({ quotes: [{ speaker: 2, quote: '"Rope?" "No." "Rope."', name: 'A', trade: 'b' }, { speaker: 1, quote: ' “It hums,\nthen—” ', name: 'Odd Tam', trade: 'ferry keeper' }] }, speakers)).toEqual([
+      { text: '“"Rope?" "No." "Rope."”', by: '— A, elf b, aged 200' },
+      { text: '“It hums, then—”', by: '— Odd Tam, gnome ferry keeper, aged 212' },
+    ]);
   });
-  it('are refused when they are missing something or too long for a card', () => {
-    for (const bad of [null, 'hi', {}, { quote: '', name: 'A', trade: 'b' }, { quote: 'x', name: 3, trade: 'b' }, { quote: 'x '.repeat(200), name: 'A', trade: 'b' }]) {
-      expect(() => toQuote(bad, 'elf', 200)).toThrow('could not be used');
+  it('are left out when they are missing something, too long or from nobody', () => {
+    const words = (n: number) => ({ ...good, quote: 'x '.repeat(n) });
+    expect(toQuotes({ quotes: [words(MAX_WORDS)] }, speakers)).toHaveLength(1);
+    for (const bad of [null, 'hi', {}, words(MAX_WORDS + 1), { ...good, quote: '' }, { ...good, name: 3 }, { ...good, speaker: 9 }]) {
+      expect(toQuotes({ quotes: [bad] }, speakers)).toEqual([]);
     }
+    expect(toQuotes({ quotes: [good, good] }, speakers)).toHaveLength(1);
+    for (const bad of [null, 'hi', {}, { quotes: 'x' }]) expect(toQuotes(bad, speakers)).toEqual([]);
   });
 });

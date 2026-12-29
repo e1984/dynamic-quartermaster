@@ -76,11 +76,11 @@ A dropped card starts hidden on the map. The person who placed it, a GM, or a pl
 
 - **Names** are pictures, because Owlbear can't be relied on to draw a script font. `npm run titles` remakes them; it needs Playwright.
 - **Long descriptions:** anything over 100 words uses the short version in `src/data/summaries.ts`. The shop's item details keep the full rules.
-- **Quotes** come from `src/data/quotes.ts`, picked at random from the lines that suit the item. One line is `quote|name|race and trade|age`.
+- **Quotes** come from `src/data/quotes.ts`, picked at random from the lines that suit the item, without repeating until they have all been used. One line is `quote|name|race and trade|age`.
 
 ## AI quotes
 
-A GM can paste their own Anthropic API key under **AI quotes** in the shop controls. The party's pack then gets an **AI quote** button, which drops a card with a newly written quote (`src/ai/quoteWriter.ts`). The key is kept in that browser and sent only to Anthropic, never to the room. If the AI fails, the card uses a written quote. `node test/ai.mjs` tests this.
+A GM can paste their own Anthropic API key under **AI quotes** in the shop controls. The party's pack then gets an **AI quote** button, which drops a card with a newly written quote (`src/ai/quoteWriter.ts`). Each request sends some of the item's written quotes as examples and brings back six short ones; the spares are used for that item's next cards, free. The key is kept in that browser and sent only to Anthropic, never to the room. If the AI fails, the card uses a written quote. `node test/ai.mjs` tests this.
 
 ## Security
 
