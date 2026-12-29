@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { start } from './start';
 import { Download, ImagePlus, X } from 'lucide-react';
 import '@fontsource/cinzel/600.css';
 import '@fontsource/inter/400.css';
@@ -251,4 +251,4 @@ function Page() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<Page />);
+start(<Page />);

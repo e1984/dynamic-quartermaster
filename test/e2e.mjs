@@ -133,7 +133,7 @@ try {
   const forge = (command) => room((command) => {
     const f = [...document.querySelectorAll('iframe')].find((i) => i.name === 'gm-bg').contentWindow;
     const ch = 'io.github.e1984.quartermaster/command';
-    f.postMessage({ id: `OBR_BROADCAST_MESSAGE_${ch}`, data: { connectionId: 'c-p2', data: { id: 'forged-card', command } } }, '*');
+    f.postMessage({ id: `OBR_BROADCAST_MESSAGE_${ch}`, data: { connectionId: 'c-p2', data: { id: crypto.randomUUID(), command } } }, '*');
   }, command);
   await forge({ type: 'card-show', id: entry });
   await page.waitForTimeout(400);
@@ -174,11 +174,23 @@ try {
     // A player sending a GM command by hand
     const f = [...document.querySelectorAll('iframe')].find((i) => i.name === 'gm-bg').contentWindow;
     const ch = 'io.github.e1984.quartermaster/command';
-    f.postMessage({ id: `OBR_BROADCAST_MESSAGE_${ch}`, data: { connectionId: 'c-p1', data: { id: 'forged', command: { type: 'loot-clear' } } } }, '*');
+    f.postMessage({ id: `OBR_BROADCAST_MESSAGE_${ch}`, data: { connectionId: 'c-p1', data: { id: crypto.randomUUID(), command: { type: 'loot-clear' } } } }, '*');
     setTimeout(() => done(window.room.metadata['io.github.e1984.quartermaster/loot'].length), 500);
   }));
   assert.equal(forged, 1);
-  step('a GM command forged by a player is refused');
+  await room(() => { window.fake = (channel, data) => [...document.querySelectorAll('iframe')].forEach((i) => i.contentWindow.postMessage({ id: `OBR_BROADCAST_MESSAGE_io.github.e1984.quartermaster/${channel}`, data: { connectionId: 'c-p1', data } }, '*')); });
+  await room(() => window.fake('purchase', { connectionId: 'c-p2', buyer: 'Rook', item: 'a fake' }));
+  await page.waitForTimeout(300);
+  assert.ok(!(await room(() => window.room.toasts.some((t) => t[2].includes('a fake')))));
+  step('a GM command or a purchase notice forged by a player is refused');
+
+  // Damaged room data must not take the shop down
+  const kept = await room(() => window.room.metadata);
+  await room(() => window.setRoom({ 'io.github.e1984.quartermaster/state': { ...window.room.metadata['io.github.e1984.quartermaster/state'], inventory: [null, '../x', 7], look: 5 }, 'io.github.e1984.quartermaster/loot': [null, ['x']] }));
+  await until('the shop survives bad data', async () => (await gm.getByRole('listitem').count()) === 0 && (await btn(gm, 'Blacksmith').count()) === 1);
+  await room((kept) => window.setRoom(kept), kept);
+  await loaded(gm);
+  step('damaged room data is ignored');
 
   if (process.env.ART !== '0') {
     assert.ok(await room(() => window.room.items[0].image.url.endsWith('stall-map-blacksmith.webp')));

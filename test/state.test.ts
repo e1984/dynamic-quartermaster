@@ -6,7 +6,7 @@ import { cardDescription, layoutCard, LINE_HEIGHT, TEXT_AREA } from '../src/obr/
 import { ALL_QUOTES, quotesFor, randomQuote } from '../src/data/quotes';
 import { ALL_SUMMARIES, summaryOf } from '../src/data/summaries';
 import { applyModifier, formatCp, rarityToCp } from '../src/pricing';
-import { applyCommand, EMPTY_SHOP, packShop, readShop, SHOP_KEY, type RoomData } from '../src/state';
+import { applyCommand, EMPTY_SHOP, LOOT_KEY, packLoot, packShop, readLoot, readShop, SHOP_KEY, type RoomData } from '../src/state';
 import type { StockEntry } from '../src/types/quartermaster';
 
 const gm = { isGM: true, name: 'Greta' };
@@ -51,6 +51,24 @@ describe('purchases', () => {
     expect(() => applyCommand(room(stock, { isOpen: false }), buy('24e:club', 10), player, 'a', 10)).toThrow(/closed/);
     expect(() => applyCommand(room(stock, { priceModifier: 50 }), buy('24e:club', 10), player, 'a', 10)).toThrow(/price just changed/);
     expect(() => applyCommand(room(stock), buy('24e:club', 10), player, 'a', null)).toThrow(/set a price/);
+  });
+});
+
+describe('room data', () => {
+  it('drops damaged entries instead of failing', () => {
+    const good = entry('24e:club', { stock: 3, priceCp: 50 });
+    const loot = { id: 'a', key: '24e:club', paidCp: 5, purchasedBy: 'Pip', purchasedAt: 1, count: 1 };
+    const shop = { ...packShop({ ...EMPTY_SHOP, preset: 'blacksmith', inventory: [good] }) };
+    expect(readShop({ [SHOP_KEY]: { ...shop, inventory: [...shop.inventory, ...shop.inventory, null, 5, '../../x', ['24e:rope', 'many', null, 0], ['24e:rope', 1, -5, 0]], name: {}, priceModifier: 'x', look: { a: 1 }, ruleset: 9 } }))
+      .toEqual({ ...EMPTY_SHOP, preset: 'blacksmith', inventory: [good] });
+    for (const bad of [null, 'x', 7, [], {}, { inventory: 'x', look: null }]) expect(readShop({ [SHOP_KEY]: bad })).toEqual(EMPTY_SHOP);
+    const packed = packLoot([loot]);
+    expect(readLoot({ [LOOT_KEY]: [...packed, ...packed, null, 'x', ['b', 'bad key', 1, 'P', 1, 1], ['c', '24e:club', 1, 'P', 9e15, 1], ['d', '24e:club', 1, {}, 1, 1]] })).toEqual([loot]);
+    for (const bad of [null, 'x', {}]) expect(readLoot({ [LOOT_KEY]: bad })).toEqual([]);
+  });
+  it('refuses a purchase sent twice', () => {
+    const once = applyCommand(room([entry('24e:club')]), buy('24e:club', 10), player, 'a', 10);
+    expect(() => applyCommand(once, buy('24e:club', 10), player, 'a', 10)).toThrow(/already/);
   });
 });
 

@@ -7,8 +7,18 @@ export interface ReplyMessage { id: string; error?: string }
 
 const waiting = new Map<string, (r: ReplyMessage) => void>();
 
+/** Owlbear says who sent a message, so a player can't pass for the GM */
+export async function sentByGM(connectionId: string) {
+  const [me, role, others] = await Promise.all([OBR.player.getConnectionId(), OBR.player.getRole(), OBR.party.getPlayers()]);
+  return connectionId === me ? role === 'GM' : others.some((p) => p.connectionId === connectionId && p.role === 'GM');
+}
+
 export function listenForReplies() {
-  return OBR.broadcast.onMessage(CHANNEL.reply, ({ data }) => waiting.get((data as ReplyMessage).id)?.(data as ReplyMessage));
+  return OBR.broadcast.onMessage(CHANNEL.reply, async ({ data, connectionId }) => {
+    const reply = data as ReplyMessage | undefined;
+    // Everyone in the room sees the command's id, so another player could try to answer it
+    if (reply && waiting.has(reply.id) && (await sentByGM(connectionId))) waiting.get(reply.id)?.(reply);
+  });
 }
 
 /** Ask the GM's background page to apply a change. Rejects with a message fit for the user. */

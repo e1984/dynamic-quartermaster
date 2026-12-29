@@ -1,3 +1,4 @@
+import { parseKey } from './api/keys';
 import { applyModifier } from './pricing';
 import type { Command, LootEntry, PresetId, ShopState, StockEntry } from './types/quartermaster';
 
@@ -36,14 +37,47 @@ export const packShop = (s: ShopState) => ({ ...s, inventory: s.inventory.map(pa
 export const packLoot = (l: LootEntry[]): PackedLoot[] =>
   l.map((e) => [e.id, e.key, e.paidCp, e.purchasedBy, e.purchasedAt, e.count]);
 
+// Every browser in the room can write room data, so nothing here is trusted: one bad entry would otherwise blank the shop for everyone.
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const whole = (v: unknown, least: number): v is number => Number.isSafeInteger(v) && (v as number) >= least;
+const isKey = (v: unknown): v is string => {
+  try {
+    return typeof v === 'string' && !!parseKey(v);
+  } catch {
+    return false;
+  }
+};
+const inRange = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? Math.min(100, Math.max(-50, Math.round(n))) : 0);
+
 export function readShop(metadata: Record<string, unknown>): ShopState {
-  const raw = metadata[SHOP_KEY] as ReturnType<typeof packShop> | undefined;
-  return raw ? { ...EMPTY_SHOP, ...raw, inventory: raw.inventory.map(unpackStock) } : EMPTY_SHOP;
+  const raw = metadata[SHOP_KEY] as Partial<Record<keyof ShopState, unknown>> | null | undefined;
+  if (!raw || typeof raw !== 'object') return EMPTY_SHOP;
+  const look = raw.look && typeof raw.look === 'object' ? Object.entries(raw.look).filter((e): e is [string, string] => typeof e[1] === 'string') : [];
+  const seen = new Set<string>();
+  return {
+    preset: typeof raw.preset === 'string' ? (raw.preset as PresetId) : null,
+    name: typeof raw.name === 'string' ? raw.name.slice(0, 40) : '',
+    isOpen: raw.isOpen === true,
+    ruleset: raw.ruleset === '2014' ? '2014' : '2024',
+    priceModifier: inRange(raw.priceModifier),
+    inventory: list(raw.inventory).flatMap((p) => {
+      const e = typeof p === 'string' || Array.isArray(p) ? unpackStock(p as PackedStock) : null;
+      if (!e || !isKey(e.key) || seen.has(e.key) || !whole(e.stock, -1) || !(e.priceCp === null || whole(e.priceCp, 0))) return [];
+      seen.add(e.key);
+      return [e];
+    }),
+    look: Object.fromEntries(look),
+  };
 }
 export function readLoot(metadata: Record<string, unknown>): LootEntry[] {
-  return ((metadata[LOOT_KEY] as PackedLoot[] | undefined) ?? []).map(([id, key, paidCp, purchasedBy, purchasedAt, count]) => ({
-    id, key, paidCp, purchasedBy, purchasedAt, count,
-  }));
+  const seen = new Set<string>();
+  return list(metadata[LOOT_KEY]).flatMap((p) => {
+    const [id, key, paidCp, purchasedBy, purchasedAt, count] = list(p) as PackedLoot;
+    const good = typeof id === 'string' && !seen.has(id) && isKey(key) && whole(paidCp, 0) && typeof purchasedBy === 'string' && whole(purchasedAt, 0) && purchasedAt < 8.64e15 && whole(count, 1);
+    if (!good) return [];
+    seen.add(id);
+    return [{ id, key, paidCp, purchasedBy, purchasedAt, count }];
+  });
 }
 
 export interface RoomData { shop: ShopState; loot: LootEntry[] }
@@ -81,7 +115,7 @@ export function applyCommand(room: RoomData, cmd: Command, sender: Sender, id: s
     case 'shop': {
       if (cmd.patch.isOpen && !shop.preset) throw new ShopError('Set up a stall first.');
       const next = { ...shop, ...cmd.patch };
-      next.priceModifier = Math.min(100, Math.max(-50, Math.round(next.priceModifier)));
+      next.priceModifier = inRange(next.priceModifier);
       next.name = next.name.slice(0, 40);
       return { loot, shop: next };
     }
@@ -114,6 +148,7 @@ export function applyCommand(room: RoomData, cmd: Command, sender: Sender, id: s
       const base = entry.priceCp ?? baseCp;
       if (base === null) throw new ShopError('The GM needs to set a price for that first.');
       const paidCp = applyModifier(base, shop.priceModifier);
+      if (loot.some((l) => l.id === id)) throw new ShopError('That went through already.');
       if (paidCp !== cmd.expectedCp) throw new ShopError('The price just changed. Take another look.');
       const same = loot.find((l) => l.key === cmd.key && l.paidCp === paidCp && l.purchasedBy === sender.name);
       return {

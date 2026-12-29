@@ -78,6 +78,7 @@ addEventListener('message', (e) => {
   }, 5 + Math.random() * 15);
 });
 window.setPermissions = (permissions) => { room.permissions = permissions; emitTo('OBR_ROOM_PERMISSIONS_SUBSCRIBE', 'OBR_ROOM_PERMISSIONS_EVENT_CHANGE', { permissions }); };
+window.setRoom = (update) => api.OBR_ROOM_SET_METADATA({ update });
 // A GM using Owlbear's own Show button on one item
 window.nativeShow = (id, visible) => { room.items.find((i) => i.id === id).visible = visible; changed(); };
 window.clickMenu = (name) => post(room.menus[name].frame, 'OBR_CONTEXT_MENU_EVENT_CLICK', { id: room.menus[name].id, context: { items: [] }, elementId: 'x' });
