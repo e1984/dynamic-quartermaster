@@ -1,11 +1,12 @@
+import { readCrop, sameCrop, type Crop } from './crop';
 import { NAME_LIMIT } from './merchantPackage';
 
 /**
- * What the "Manage merchants" page changes: shops and pictures taken out, and their names.
+ * What the "Manage merchants" page changes: shops and pictures taken out, their names, and how merchants are cropped.
  * Nothing is deleted, so anything can be put back. Saved as merchants/catalog.json.
  * Keys are "shop:stables" for a shop and "portrait/portrait-stables-c" for a picture.
  */
-export interface Change { removed?: true; name?: string }
+export interface Change { removed?: true; name?: string; crop?: Crop }
 export interface Catalog {
   format: 1;
   /** When it was saved, so the newest of two copies wins and the page can tell its version is live */
@@ -32,20 +33,21 @@ export function checkCatalog(raw: unknown): Catalog {
   return { format: 1, saved: c.saved, changes };
 }
 
-function put(changes: Catalog['changes'], key: string, { removed, name }: Change) {
+function put(changes: Catalog['changes'], key: string, { removed, name, crop: raw }: Change) {
   const trimmed = typeof name === 'string' ? name.trim().slice(0, NAME_LIMIT) : '';
+  const crop = key.startsWith('portrait/') ? readCrop(raw) : undefined;
   delete changes[key];
-  if (removed === true || trimmed) changes[key] = { ...(removed === true && { removed }), ...(trimmed && { name: trimmed }) };
+  if (removed === true || trimmed || crop) changes[key] = { ...(removed === true && { removed }), ...(trimmed && { name: trimmed }), ...(crop && { crop }) };
 }
-export function withChange(c: Catalog, key: string, change: { removed?: boolean; name?: string }): Catalog {
+export function withChange(c: Catalog, key: string, change: { removed?: boolean; name?: string; crop?: Crop }): Catalog {
   // Not trimmed yet, or nobody could type a space
-  const { removed, name } = { ...c.changes[key], ...change };
-  return { ...c, changes: { ...c.changes, [key]: { ...(removed && { removed }), ...(name && { name }) } } };
+  const { removed, name, crop } = { ...c.changes[key], ...change };
+  return { ...c, changes: { ...c.changes, [key]: { ...(removed && { removed }), ...(name && { name }), ...(crop && !sameCrop(crop) && { crop }) } } };
 }
 
 export const newest = (all: Catalog[]) => all.reduce((a, b) => (b.saved > a.saved ? b : a), EMPTY);
 
-const same = (a?: Change, b?: Change) => a?.removed === b?.removed && (a?.name ?? '').trim() === (b?.name ?? '').trim();
+const same = (a?: Change, b?: Change) => a?.removed === b?.removed && (a?.name ?? '').trim() === (b?.name ?? '').trim() && sameCrop(a?.crop, b?.crop);
 export const changedKeys = (from: Catalog, to: Catalog) =>
   [...new Set([...Object.keys(from.changes), ...Object.keys(to.changes)])].filter((k) => !same(from.changes[k], to.changes[k]));
 

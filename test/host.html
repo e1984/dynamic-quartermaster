@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Stand-in Owlbear room</title>
-<style>body{margin:0;background:#333;display:flex;gap:12px}iframe.pop{width:420px;height:640px;border:0}iframe.bg{display:none}</style>
+<style>body{margin:0;background:#333;display:flex;gap:12px}iframe.pop{width:420px;height:640px;border:0}iframe.bg{display:none}iframe.modal{position:fixed;inset:0;margin:auto;border:0;box-shadow:0 0 0 999px #000a}</style>
 <script>
 // A minimal stand-in for Owlbear Rodeo: speaks the SDK's postMessage protocol for several clients at once.
 const EXT = new URLSearchParams(location.search).get('ext');
@@ -39,6 +39,12 @@ const api = {
   OBR_NOTIFICATION_SHOW: ({ message, variant }, f) => (room.toasts.push([f.client.name, variant, message]), { id: 'n' }),
   OBR_CONTEXT_MENU_CREATE: (d, f) => ((room.menus[f.client.name] = { ...d, frame: f }), {}),
   OBR_ACTION_OPEN: (_, f) => (room.opened.push(f.client.name), {}),
+  OBR_MODAL_OPEN: ({ id, url, width, height }, f) => {
+    const el = addFrame(Object.keys(clients).find((k) => clients[k] === f.client), 'modal', url);
+    el.width = width; el.height = height; el.dataset.id = id;
+    return {};
+  },
+  OBR_MODAL_CLOSE: ({ id }) => (document.querySelector(`iframe[data-id="${id}"]`)?.remove(), {}),
   OBR_SCENE_GRID_GET_DPI: () => ({ dpi: 150 }),
   OBR_SCENE_IS_READY: () => ({ ready: room.sceneReady }),
   OBR_SCENE_ITEMS_GET_ALL_ITEMS: () => ({ items: room.items }),
@@ -75,13 +81,18 @@ window.setPermissions = (permissions) => { room.permissions = permissions; emitT
 // A GM using Owlbear's own Show button on one item
 window.nativeShow = (id, visible) => { room.items.find((i) => i.id === id).visible = visible; changed(); };
 window.clickMenu = (name) => post(room.menus[name].frame, 'OBR_CONTEXT_MENU_EVENT_CLICK', { id: room.menus[name].id, context: { items: [] }, elementId: 'x' });
-for (const [key, client] of Object.entries(clients)) for (const kind of ['bg', 'pop']) {
+function addFrame(key, kind, url) {
+  const client = clients[key];
   const el = document.createElement('iframe');
   el.className = kind; el.name = `${key}-${kind}`;
   document.body ? document.body.append(el) : document.documentElement.append(el);
   const f = { client, win: el.contentWindow, subs: new Set() };
   frames.push(f);
   el.onload = () => post(f, 'OBR_READY', { ref: 'r', userId: client.id });
-  el.src = `${EXT}/${kind === 'bg' ? 'background.html' : ''}?obrref=${encodeURIComponent(ref)}`;
+  const src = new URL(url, EXT);
+  src.searchParams.set('obrref', ref);
+  el.src = src;
+  return el;
 }
+for (const key of Object.keys(clients)) for (const kind of ['bg', 'pop']) addFrame(key, kind, `${EXT}/${kind === 'bg' ? 'background.html' : ''}`);
 </script>

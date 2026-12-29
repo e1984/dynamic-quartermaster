@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Download, Plus, Trash2, Undo2 } from 'lucide-react';
+import { Crop as CropIcon, Download, Plus, Trash2, Undo2 } from 'lucide-react';
 import '@fontsource/cinzel/600.css';
 import '@fontsource/inter/400.css';
 import '@fontsource/inter/500.css';
 import '@fontsource/jetbrains-mono/500.css';
 import '../index.css';
 import { ORIGINALS } from '../api/presets';
-import { moves, ownPictures, pictureKey, thumbUrl, versionOf, type Family } from '../art';
+import { moves, ownPictures, pictureKey, pictureUrl, thumbUrl, versionOf, type Family } from '../art';
 import { changedKeys, merge, shopKey, withChange, type Catalog } from '../catalog';
 import { Face } from '../components/ShopHeader';
+import { USUAL, type Crop } from '../crop';
 import { download } from '../download';
 import { NAME_LIMIT } from '../merchantPackage';
 import { ACTIONS_PAGE, message, publishCatalog, publishedCatalog, REPO, savedCatalog, untilLive, UPLOAD_PAGE } from './github';
+import { CropModal } from './CropModal';
 import { KeyField, link, useGitHubKey } from './KeyField';
 
 type Status = { kind: 'idle' | 'saving' | 'file' | 'waiting' | 'live' | 'slow' } | { kind: 'error'; text: string };
@@ -32,6 +34,7 @@ function Page() {
   const [loaded, setLoaded] = useState<'loading' | 'yes' | 'no'>('loading');
   const [shop, setShop] = useState<string>(ORIGINALS[0].id);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
+  const [cropping, setCropping] = useState<{ key: string; name: string; label: string } | null>(null);
   const github = useGitHubKey();
   useEffect(() => {
     savedCatalog().then(({ catalog }) => {
@@ -53,7 +56,7 @@ function Page() {
 
   const busy = loaded === 'loading' || status.kind === 'saving';
   const removed = (key: string) => draft.changes[key]?.removed === true;
-  const edit = (key: string, change: { removed?: boolean; name?: string }) => {
+  const edit = (key: string, change: { removed?: boolean; name?: string; crop?: Crop }) => {
     setDraft((d) => withChange(d, key, change));
     if (status.kind !== 'waiting') setStatus({ kind: 'idle' });
   };
@@ -63,7 +66,7 @@ function Page() {
   const faceOf = (id: string, stock: string) => {
     const own = ownPictures('portrait', id);
     const name = own.find((n) => !removed(pictureKey('portrait', n))) ?? ownPictures('portrait', stock)[0];
-    return name === undefined ? null : thumbUrl('portrait', name);
+    return name === undefined ? null : { src: thumbUrl('portrait', name), crop: draft.changes[pictureKey('portrait', name)]?.crop };
   };
 
   async function save() {
@@ -107,6 +110,9 @@ function Page() {
                     className="field min-w-0 flex-1 !px-2 !py-1" aria-label={`Name for ${label}`} placeholder={`Version ${versionOf(name)}`} maxLength={NAME_LIMIT}
                     disabled={busy} value={draft.changes[key]?.name ?? ''} onChange={(e) => edit(key, { name: e.target.value.trimStart() })}
                   />
+                  {family === 'portrait' && !gone && (
+                    <button className={`btn-icon shrink-0 ${draft.changes[key]?.crop ? '!text-brass' : ''}`} disabled={busy} title="Crop" aria-label={`Crop ${label}`} onClick={() => setCropping({ key, name, label })}><CropIcon size={16} /></button>
+                  )}
                   <button
                     className="btn-icon shrink-0" disabled={busy || last} title={last ? 'The last one stays' : gone ? 'Put back' : 'Remove'}
                     aria-label={`${gone ? 'Put back' : 'Remove'} ${label}`} onClick={() => edit(key, { removed: !gone })}
@@ -129,7 +135,7 @@ function Page() {
     <main className="mx-auto max-w-5xl px-5 pb-20 pt-10">
       <h1 className="font-display text-3xl font-semibold text-brass">Manage merchants</h1>
       <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-pewter">
-        Remove or rename shops and their pictures for everyone. Nothing is deleted, so you can put anything back. Only the owner of the{' '}
+        Remove or rename shops and their pictures for everyone, and choose how merchants are cropped. Nothing is deleted, so you can put anything back. Only the owner of the{' '}
         <a className={link} href={`https://github.com/${REPO.owner}/${REPO.name}`}>GitHub repository</a> can save changes.
       </p>
       <a className="btn btn-plain mt-4" href={`${import.meta.env.BASE_URL}new-merchant.html`}><Plus size={15} /> Add a merchant</a>
@@ -144,7 +150,7 @@ function Page() {
               return (
                 <li key={o.id}>
                   <button className={item(o.id)} aria-current={shop === o.id} onClick={() => setShop(o.id)}>
-                    {face && <Face src={face} alt="" className={`size-9 rounded-md ${out ? 'opacity-30 grayscale' : ''}`} />}
+                    {face && <Face {...face} alt="" className={`size-9 rounded-md ${out ? 'opacity-30 grayscale' : ''}`} />}
                     <span className="min-w-0"><span className={`block truncate ${out ? 'text-pewter line-through' : ''}`}>{nameOf(o.id)}</span>{out && <span className="block text-xs text-pewter">Removed</span>}</span>
                   </button>
                 </li>
@@ -212,6 +218,9 @@ function Page() {
         </div>
       </section>
 
+      {cropping && (
+        <CropModal key={cropping.key} src={pictureUrl('portrait', cropping.name)} title={cropping.label.toLowerCase()} crop={draft.changes[cropping.key]?.crop ?? USUAL} onDone={(crop) => edit(cropping.key, { crop })} onClose={() => setCropping(null)} />
+      )}
       {unsaved && (
         <div className="fixed inset-x-0 bottom-0 border-t border-brass/40 bg-walnut">
           <div className="mx-auto flex max-w-5xl items-center gap-3 px-5 py-2.5">

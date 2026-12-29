@@ -1,4 +1,5 @@
 import { stockOf } from './api/presets';
+import { USUAL, type Crop } from './crop';
 import type { PresetId, ShopState } from './types/quartermaster';
 
 /**
@@ -38,6 +39,18 @@ export function chosenUrl(shop: Pick<ShopState, 'look'>, family: Family, preset:
   return name === null ? null : url(fileOf(family, name));
 }
 
+/** The catalog key of the picture in use, such as "portrait/portrait-arcane-h" */
+export function chosenKey(shop: Pick<ShopState, 'look'>, family: Family, preset: PresetId): string | null {
+  const name = chosenName(shop, family, preset);
+  return name === null ? null : pictureKey(family, name);
+}
+export const cropOf = (key: string | null): Crop => (key !== null && __CATALOG__.changes[key]?.crop) || USUAL;
+/** A picture by its catalog key, if there is one. Anything else is refused, so a link can't show pictures from elsewhere. */
+export function pictureFrom(key: string) {
+  const moving = __MOVING__.find((f) => f === `moving/${key}.webp`);
+  return __ART__.includes(`${key}.webp`) ? { url: url(`${key}.webp`), moving: moving ? url(moving) : null, name: __CATALOG__.changes[key]?.name } : null;
+}
+
 /** The animated version of the picture in use, if it has one. GIF on the map, WebP in the panel. */
 export function movingUrl(shop: Pick<ShopState, 'look'>, family: Family, preset: PresetId): string | null {
   const name = chosenName(shop, family, preset);
@@ -50,6 +63,7 @@ const movingFile = (family: Family, name: string) => {
 };
 export const moves = (family: Family, name: string) => movingFile(family, name) !== undefined;
 
+export const pictureUrl = (family: Family, name: string) => url(fileOf(family, name));
 export const thumbUrl = (family: Family, name: string) => url(`thumb/${fileOf(family, name)}`);
 
 const names = (family: Family) => {

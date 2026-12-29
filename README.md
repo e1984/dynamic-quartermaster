@@ -64,9 +64,10 @@ Open **Add a merchant** next to the merchant buttons, or go to <https://e1984.gi
 
 ## Remove or rename merchants
 
-Open **Manage** next to the merchant buttons, or go to <https://e1984.github.io/dynamic-quartermaster/manage-merchants.html>. It removes, puts back and renames shops and pictures for everyone, the built-in ones included.
+Open **Manage** next to the merchant buttons, or go to <https://e1984.github.io/dynamic-quartermaster/manage-merchants.html>. It removes, puts back and renames shops and pictures for everyone, the built-in ones included, and sets how each merchant is cropped.
 
 - Changes are saved in `merchants/catalog.json`, with the same kind of GitHub key, or as a file to upload by hand. No artwork is deleted (`src/catalog.ts`).
+- A crop is a square inside the picture, stored as numbers (`src/crop.ts`). The picture itself stays whole, and clicking a merchant or stall in the shop shows all of it.
 - A room using a removed picture gets that shop's next one. A removed shop that is already set up keeps running until the GM picks another.
 
 ## Add artwork in bulk

@@ -62,6 +62,26 @@ try {
   await page.getByLabel('Shop name').pressSequentially('Marta’s Sundries');
   await btn('Remove Stall version 3').click();
   await page.getByText('4 changes not saved').waitFor();
+  await btn('Crop Merchant version 9').click();
+  const frame = page.getByRole('application', { name: /Crop frame/ });
+  const zoomed = page.getByLabel('Zoom');
+  await zoomed.fill('0.5');
+  const b = await frame.boundingBox(), whole = await page.locator('dialog img').first().boundingBox();
+  assert.ok(Math.abs(b.width / whole.width - 0.5) < 0.02);
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x - 900, b.y + b.height / 2 + whole.width * 0.1, { steps: 4 });
+  await page.mouse.up();
+  await frame.press('ArrowRight');
+  await shot(page, 'crop', false);
+  await btn('Use this crop').click();
+  await btn('Crop Merchant version 2').click();
+  await btn('Show whole picture').click();
+  await btn('Cancel').click();
+  await btn('Crop Merchant version 3').click();
+  await btn('Show whole picture').click();
+  await btn('Use this crop').click();
+  await page.getByText('5 changes not saved').waitFor();
   await page.evaluate(() => scrollTo(0, 0));
   await shot(page, 'manage', false);
   await shops.getByRole('button', { name: 'Stables & Tack' }).click();
@@ -75,26 +95,28 @@ try {
   while (await maps.getByRole('button', { name: /^Put back/ }).count()) await maps.getByRole('button', { name: /^Put back/ }).first().click();
   await shops.getByRole('button', { name: 'Closed stalls and item cards' }).click();
   await btn('Remove Closed stall version 1').click();
-  await page.getByText('6 changes not saved').waitFor();
+  await page.getByText('7 changes not saved').waitFor();
   step('shops and pictures can be removed, put back and named, and the last picture stays');
 
   const [dl] = await Promise.all([page.waitForEvent('download'), btn('Save changes file').click()]);
   assert.equal(dl.suggestedFilename(), 'catalog.json');
-  assert.equal(Object.keys(JSON.parse(readFileSync(await dl.path(), 'utf8')).changes).length, 7);
+  assert.equal(Object.keys(JSON.parse(readFileSync(await dl.path(), 'utf8')).changes).length, 8);
   await page.getByText('File saved as catalog.json').waitFor();
   await page.getByLabel('GitHub key').fill('bad-key');
   await btn('Save changes').click();
   await page.getByText("GitHub doesn't accept that key").waitFor();
-  await page.getByText('6 changes not saved').waitFor();
+  await page.getByText('7 changes not saved').waitFor();
   store['catalog.json'] = b64({ format: 1, saved: 60, changes: { 'shop:apothecary': { name: 'Moss & Möth' }, 'shop:arcane': { name: 'Oddments' } } });
   await page.getByLabel('GitHub key').fill('good-key');
   await btn('Save changes').click();
   await page.getByText('Changes are live').waitFor({ timeout: 20000 });
   assert.equal(await page.evaluate(() => localStorage.length), 0);
   assert.deepEqual([put.name, put.sha], ['catalog.json', 'sha catalog.json']);
+  const crop = live.changes['portrait/portrait-general-store-h'].crop;
+  assert.ok(crop[0] === 0.01 && Math.abs(crop[1] - 0.245) < 0.02 && crop[2] === 0.5, String(crop));
   assert.deepEqual(live.changes, {
     'shop:apothecary': { name: 'Moss & Möth' }, 'shop:arcane': { name: 'Oddments' }, 'shop:general-store': { name: 'Marta’s Sundries' }, 'shop:stables': { removed: true },
-    'portrait/portrait-general-store-h': { name: 'Old Marta' }, 'portrait/portrait-general-store': { removed: true }, 'stall-front/stall-front-general-store-b': { removed: true }, 'stall-front/stall-front-closed': { removed: true },
+    'portrait/portrait-general-store-h': { name: 'Old Marta', crop }, 'portrait/portrait-general-store-b': { crop: [0, 0, 1] }, 'portrait/portrait-general-store': { removed: true }, 'stall-front/stall-front-general-store-b': { removed: true }, 'stall-front/stall-front-closed': { removed: true },
   });
   await page.setViewportSize({ width: 390, height: 800 });
   await shops.getByRole('button', { name: 'Marta’s Sundries' }).click();
@@ -131,7 +153,20 @@ try {
   await shot(room, 'manage-look');
   await gm.getByRole('button', { name: 'Close', exact: true }).click();
   assert.equal((await srcs())[1], 'portrait-general-store-h.webp');
-  step('after the build, the room shows the new names and leaves out what was removed');
+  const face = await gm.getByAltText('The Marta’s Sundries merchant').evaluate((i) => { const a = i.getBoundingClientRect(), p = i.closest('span').getBoundingClientRect(); return [(p.left - a.left) / a.width, (p.top - a.top) / a.width, p.width / a.width]; });
+  face.forEach((n, i) => assert.ok(Math.abs(n - crop[i]) < 0.02, `${face} is ${crop}`));
+  await gm.locator('header').screenshot(process.env.SHOTS ? { path: `${process.env.SHOTS}/header.png` } : {});
+  await gm.getByRole('button', { name: 'The Marta’s Sundries merchant' }).click();
+  const viewer = room.frameLocator('iframe[name="gm-modal"]');
+  await viewer.getByAltText('Old Marta').waitFor();
+  assert.equal(await viewer.getByAltText('Old Marta').evaluate((i) => i.decode().then(() => i.naturalWidth)), 1024);
+  await shot(room, 'viewer');
+  await viewer.getByRole('button', { name: 'Close' }).click();
+  await gm.getByRole('button', { name: 'See the whole stall' }).click();
+  await viewer.getByAltText('The whole picture').waitFor();
+  await viewer.getByRole('button', { name: 'Close' }).press('Escape');
+  await room.waitForFunction(() => !document.querySelector('.modal'));
+  step('after the build, the room shows the new names and crop, opens pictures whole, and leaves out what was removed');
   assert.deepEqual(errors, []);
 
 } catch (e) {

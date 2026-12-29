@@ -235,8 +235,8 @@ function Page() {
                 <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-espresso to-transparent" />
                 <span className="absolute right-3 top-3 rounded-full bg-sage-deep px-3 py-1 text-xs font-medium text-white">Open for Business</span>
               </div>
-              <div className="relative -mt-14 flex items-end gap-3 px-3 pb-3">
-                <Face src={shown.portrait} alt="Merchant" className="size-24 rounded-xl border-2 border-brass/60 shadow-lg" />
+              <div className="relative -mt-24 flex items-end gap-3 px-3 pb-3">
+                <Face src={shown.portrait} alt="Merchant" className="size-36 rounded-xl border-2 border-brass/60 shadow-lg" />
                 <div className="min-w-0">
                   <p className="truncate font-display text-xl font-semibold leading-tight">{name.trim() || 'Shop name'}</p>
                   <p className="mt-0.5 truncate text-xs text-pewter">{blurb.trim() || STOCKS[stock]}</p>

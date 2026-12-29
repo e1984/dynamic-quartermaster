@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { importCatalog } from '../scripts/import-catalog';
 import { importMerchants } from '../scripts/import-merchants';
+import { fit, readCrop, USUAL, WHOLE, zoom } from '../src/crop';
 import { changedKeys, checkCatalog, EMPTY, merge, withChange } from '../src/catalog';
 
 const root = mkdtempSync(join(tmpdir(), 'catalog-'));
@@ -31,6 +32,17 @@ describe('managed merchants', () => {
     for (const bad of [null, [], {}, { format: 1, saved: 1 }, { format: 2, saved: 1, changes: {} }]) expect(() => checkCatalog(bad)).toThrow();
     const changes = { 'shop:stables': { removed: 'yes', name: 'x'.repeat(99), more: 1 }, '../x': { removed: true }, __proto__x: { name: 'a' }, [PIC]: null, 'shop:arcane': { removed: true } };
     expect(checkCatalog({ format: 1, saved: 3, changes }).changes).toEqual({ 'shop:stables': { name: 'x'.repeat(40) }, 'shop:arcane': { removed: true } });
+  });
+  it('keeps crops inside the picture', () => {
+    expect(fit(0.9, -1, 0.5)).toEqual([0.5, 0, 0.5]);
+    expect(fit(0, 0, 0.01)[2]).toBe(0.25);
+    expect(zoom([0.25, 0.25, 0.5], 0.3)).toEqual([0.35, 0.35, 0.3]);
+    expect(zoom([0.5, 0.5, 0.5], 1)).toEqual(WHOLE);
+    for (const bad of [null, 'x', [1, 2], [0, 0, NaN], [0, '0', 1], USUAL]) expect(readCrop(bad)).toBeUndefined();
+    const c = withChange(EMPTY, PIC, { crop: WHOLE });
+    expect(changedKeys(EMPTY, c)).toEqual([PIC]);
+    expect(changedKeys(EMPTY, withChange(c, PIC, { crop: USUAL }))).toEqual([]);
+    expect(checkCatalog({ ...c, changes: { ...c.changes, 'stall-front/stall-front-arcane': { crop: WHOLE } } }).changes).toEqual(c.changes);
   });
   it('is read by the build, newest copy first, and is never taken for a merchant', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
