@@ -4,3 +4,4 @@ dist
 public/merchants.json
 public/assets/**/*-m-*.webp
 public/assets/**/*-m-*.gif
+scripts/out/

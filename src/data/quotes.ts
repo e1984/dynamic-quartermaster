@@ -5,7 +5,7 @@ import type { SrdItem } from '../types/quartermaster';
  * Keep the voices apart: rambles, one word, half a sentence, an argument, a letter, a sad one. Not setup, beat, joke every time.
  * An item uses the first group with a word (or run of words) from its index, singular or plural, so order matters.
  */
-const GROUPS: [words: string, quotes: string][] = [
+export const GROUPS: [words: string, quotes: string][] = [
   // Particular items
   ['bag-of-holding handy-haversack portable-hole', `
 so I reached in for the lantern and I'm up to my shoulder, right, and something in there very politely handed it to me|Pim Tosscobble|halfling scout|24
@@ -281,14 +281,14 @@ Fill it to the top. That's not the top. That's STILL not the top.|Adrik Frostbea
 ];
 
 // Anything the words miss
-const MAGIC = `
+export const MAGIC = `
 Fascinating! It bit me. Fascinating!|Kellen Daergel|gnome researcher|190
 There was a note with it, but the note only said "sorry."|Edric Vane|human explorer|43
 It belonged to a queen, then a thief, then a queen who'd been a thief, and then my cousin won it at dice, and now it's yours, if you like.|Diesa Strakeln|dwarf antiquarian|254
 What does this button do—|Zevran|tiefling treasure hunter|31
 I dreamed of it for thirty years before I found it. It was smaller in the dream.|Nelaerin|elf seer|572
 Shh. It's sleeping.|Dee Greenbottle|halfling tomb robber|27`;
-const GEAR = `
+export const GEAR = `
 Can't talk now, holding up the ceiling with it.|Brocc Garrick|gnome handyman|108
 You'll want two of those.|Wilhelm Stroud|human quartermaster|59
 Same one my grandfather carried, apart from the handle, and the other bit, and I suppose the middle...|Morgran Ironfist|dwarf trader|171
