@@ -62,6 +62,5 @@ export function checkPackage(raw: unknown): MerchantPackage {
       throw new Error(`has unusable pictures for "${SLOTS[slot].label}"`);
     }
   }
-  if (!SLOT_IDS.some((s) => m.images[s].length)) throw new Error('has no pictures');
   return m;
 }

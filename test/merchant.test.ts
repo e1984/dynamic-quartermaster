@@ -26,10 +26,13 @@ describe('added merchants', () => {
   it('are checked', async () => {
     const m = await moth();
     expect(checkPackage(m)).toBe(m);
+    // Built-in art fills in for missing pictures, even all of them
+    const none = { ...m, images: { front: [], portrait: [], map: [], token: [] } };
+    expect(checkPackage(none)).toBe(none);
     // Files from before tokens existed
     const { token: _, ...old } = m.images;
     expect(checkPackage({ ...m, images: old }).images.token).toEqual([]);
-    for (const bad of [null, {}, { ...m, id: 'm-../x' }, { ...m, name: 'Other' }, { ...m, stock: 'toString' }, { ...m, images: { front: [], portrait: [], map: [], token: [] } }, { ...m, images: { ...m.images, map: ['https://example.com/x.png'] } }]) {
+    for (const bad of [null, {}, { ...m, id: 'm-../x' }, { ...m, name: 'Other' }, { ...m, stock: 'toString' }, { ...m, images: { ...m.images, map: ['https://example.com/x.png'] } }]) {
       expect(() => checkPackage(bad)).toThrow();
     }
   });

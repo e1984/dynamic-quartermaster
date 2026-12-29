@@ -55,7 +55,7 @@ function Page() {
   useEffect(() => void publishedMerchants().then(setOthers, () => {}), []);
 
   const id = merchantId(name);
-  const missing = [!id && 'a name with at least two letters or numbers', !SLOT_IDS.some((s) => pictures[s].length) && 'at least one picture'].filter(Boolean).join(' and ');
+  const missing = id ? '' : 'a name with at least two letters or numbers';
   const tooBig = SLOT_IDS.flatMap((s) => pictures[s]).reduce((n, p) => n + p.url.length, 0) > PACKAGE_LIMIT;
   const existing = others.find((o) => o.id === id);
   const busy = status.kind === 'saving' || status.kind === 'waiting';
@@ -212,7 +212,7 @@ function Page() {
             {opened && id !== opened && <p className="mt-3 text-sm/[22px] text-pewter">A new name makes a second merchant. To change a name, or remove a merchant, use <a className="link" href={asset('manage-merchants.html')}>Manage merchants</a>.</p>}
           </Step>
 
-          <Step n={2} title="Artwork" intro="Add several versions of a picture and the GM can switch between them. Leave one out and the built-in art for these goods is used. Animated GIF and WebP files up to 8 MB work too.">
+          <Step n={2} title="Artwork" intro="All of it is optional. The built-in art for these goods fills in for anything you leave out, and you can add your own later. Add several versions of a picture and the GM can switch between them. Animated GIF and WebP files up to 8 MB work too.">
             <div className="grid gap-4 sm:grid-cols-2">{SLOT_IDS.map(pictureTile)}</div>
           </Step>
 

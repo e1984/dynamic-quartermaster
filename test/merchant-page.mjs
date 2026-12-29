@@ -14,7 +14,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 
 const root = resolve(import.meta.dirname, '..');
 const file = `${root}/merchants/m-zztestmoth.json`;
-assert.ok(!existsSync(file));
+const bare = `${root}/merchants/m-zztestbare.json`;
+assert.ok(!existsSync(file) && !existsSync(bare));
 const build = () => execFileSync('npx', ['vite', 'build', '--logLevel', 'error'], { cwd: root, stdio: 'inherit' });
 const step = (s) => console.log('✓', s);
 const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
@@ -53,6 +54,7 @@ try {
   assert.ok(await publish.isDisabled());
   await page.getByLabel('Shop name').fill('ZZ Test & Möth');
   await page.getByLabel('What they sell').selectOption('arcane');
+  assert.ok(await page.getByRole('button', { name: 'Save merchant file' }).isEnabled(), 'artwork is optional');
   await page.getByLabel('Line under the name').fill('Lamps, lichen and “lost” things');
   await page.getByLabel('Add Stall picture').setInputFiles([await gif('stall-front/stall-front-arcane-c.webp', 800, 450), await png('square.png', 500, 500)]);
   await page.getByText('Shown first. Animated.', { exact: true }).waitFor();
@@ -107,12 +109,24 @@ try {
   step('a published merchant can be opened and replaced');
 
   writeFileSync(file, json);
+  const { images: _, ...plain } = JSON.parse(json);
+  writeFileSync(bare, JSON.stringify({ ...plain, id: 'm-zztestbare', name: 'ZZ Test Bare', images: { front: [], portrait: [], map: [], token: [] } }));
   build();
   const room = await context.newPage();
   room.on('pageerror', (e) => errors.push(String(e)));
   await room.setViewportSize({ width: 1300, height: 660 });
   await room.goto('http://localhost:4802/?ext=http://localhost:4801');
   const gm = room.frameLocator('iframe[name="gm-pop"]');
+  // One without any artwork borrows all of it
+  await gm.getByRole('button', { name: 'ZZ Test Bare' }).click();
+  await gm.getByRole('heading', { name: 'ZZ Test Bare' }).waitFor({ timeout: 40000 });
+  assert.deepEqual(await gm.locator('header img').evaluateAll((l) => l.map((i) => i.src.split('/').at(-1))), ['stall-front-arcane.webp', 'portrait-arcane.webp']);
+  await gm.getByRole('button', { name: 'click to place one' }).click();
+  await room.frameLocator('iframe.full').getByText('Click where ZZ Test Bare').waitFor();
+  await room.mouse.click(700, 300);
+  await room.waitForFunction(() => window.room.items.some((i) => i.image?.url.endsWith('token/portrait-arcane.webp') && i.text.plainText === 'ZZ Test Bare'));
+  await room.evaluate(() => { window.room.items = []; });
+  step('a merchant without artwork uses the built-in pictures');
   await gm.getByRole('button', { name: 'ZZ Test & Möth' }).click();
   await gm.getByRole('heading', { name: 'ZZ Test & Möth' }).waitFor({ timeout: 40000 });
   await gm.getByRole('button', { name: 'Reroll magic items' }).waitFor();
@@ -157,6 +171,7 @@ try {
   host.close();
   await ext.close();
   rmSync(file, { force: true });
+  rmSync(bare, { force: true });
   build(); // Leave no trace of the test merchant
 }
 process.exit();

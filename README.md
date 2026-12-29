@@ -59,6 +59,7 @@ Open **Add a merchant** next to the merchant buttons, or go to <https://e1984.gi
 
 - Each merchant is one file in `merchants/`. The build unpacks it (`scripts/import-merchants.ts`), so it goes live about two minutes after it is saved. Players reload the room to see it.
 - Publishing needs a GitHub key that can write to this repository. The key is sent only to GitHub and is kept in the browser only if "Remember it" is ticked. Without a key, save the file and upload it to `merchants/` by hand.
+- Pictures are optional. A merchant borrows the built-in art for the goods it sells until it has its own: open it under **Start from**, add pictures and publish again.
 - To delete a merchant for good, delete its file. To hide or rename it, see below.
 - `npm run template` remakes the art template.
 
