@@ -9,6 +9,7 @@ import { Face } from '../components/ShopHeader';
 import { USUAL, type Crop } from '../crop';
 import { download } from '../download';
 import { NAME_LIMIT } from '../merchantPackage';
+import { published } from '../published';
 import { ACTIONS_PAGE, message, publishCatalog, publishedCatalog, REPO, savedCatalog, untilLive, UPLOAD_PAGE } from './github';
 import { CropModal } from './CropModal';
 import { KeyInput, KeySteps, useGitHubKey } from './KeyField';
@@ -27,8 +28,8 @@ const FAMILIES: Record<Family, { title: string; one: string; shape: string }> = 
 
 function Page() {
   // The published changes show at once; the latest ones from GitHub follow
-  const [base, setBase] = useState<Catalog>(__CATALOG__);
-  const [draft, setDraft] = useState<Catalog>(__CATALOG__);
+  const [base, setBase] = useState<Catalog>(published.catalog);
+  const [draft, setDraft] = useState<Catalog>(published.catalog);
   const [loaded, setLoaded] = useState<'loading' | 'yes' | 'no'>('loading');
   const [shop, setShop] = useState<string>(ORIGINALS[0].id);
   const [tab, setTab] = useState<Family>('portrait');
@@ -38,7 +39,7 @@ function Page() {
   const github = useGitHubKey();
   useEffect(() => {
     savedCatalog().then(({ catalog }) => {
-      const latest = catalog.saved > __CATALOG__.saved ? catalog : __CATALOG__;
+      const latest = catalog.saved > published.catalog.saved ? catalog : published.catalog;
       setBase(latest);
       setDraft(latest);
       setLoaded('yes');

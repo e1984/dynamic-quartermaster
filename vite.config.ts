@@ -42,6 +42,9 @@ const zipped = process.env.VITEST ? new Map<string, Buffer>() : (await importZip
 const retired = (f: string) => isMoving(f) && zipped.has(f.slice('moving/'.length).replace(/\.\w+$/, '.webp'));
 const art = [...new Set([...listArt().filter((f) => !retired(f)), ...[...zipped.keys()].filter((f) => !f.startsWith('thumb/'))])];
 
+/** Also saved as a file of its own, which every page reads when it opens (src/published.ts) */
+const published = { art: art.filter((f) => !isMoving(f)), moving: art.filter(isMoving), merchants, catalog };
+
 /** Every merchant's round map token, cropped as chosen on the "Manage merchants" page. Made only for a build. */
 async function* tokens() {
   for (const file of art.filter((f) => f.startsWith('portrait/'))) {
@@ -52,7 +55,7 @@ async function* tokens() {
 
 export default defineConfig({
   base,
-  define: { __ART__: JSON.stringify(art.filter((f) => !isMoving(f))), __MOVING__: JSON.stringify(art.filter(isMoving)), __MERCHANTS__: JSON.stringify(merchants), __CATALOG__: JSON.stringify(catalog) },
+  define: { __PUBLISHED__: JSON.stringify(published) },
   plugins: [
     react(),
     tailwindcss(),
@@ -75,6 +78,7 @@ export default defineConfig({
         };
         for (const [name, data] of zipped) put(name, data);
         for await (const [name, data] of tokens()) put(name, data);
+        writeFileSync(resolve(outDir, 'published.json'), JSON.stringify(published));
         const file = resolve(outDir, 'manifest.json');
         if (!existsSync(file)) return;
         const m = JSON.parse(readFileSync(file, 'utf8'));

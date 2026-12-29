@@ -57,7 +57,8 @@ It checks sizes and transparency, converts the files into `public/assets`, and l
 
 Open **Add a merchant** next to the merchant buttons, or go to <https://e1984.github.io/dynamic-quartermaster/new-merchant.html>. It has an art template to download, checks and crops the pictures, and publishes the merchant for everyone.
 
-- Each merchant is one file in `merchants/`. The build unpacks it (`scripts/import-merchants.ts`), so it goes live about two minutes after it is saved. Players reload the room to see it.
+- Each merchant is one file in `merchants/`. The build unpacks it (`scripts/import-merchants.ts`), so it goes live about two minutes after it is saved. Reload the room to see it.
+- Browsers may reuse an old copy of a page for ten minutes, so the list of merchants, pictures and changes is also published as `published.json`, which every page reads fresh when it opens (`src/boot.ts`, `src/published.ts`).
 - Visitors can only save a merchant as a file. The owner opens the page once with `#owner` at the end (<https://e1984.github.io/dynamic-quartermaster/new-merchant.html#owner>), and that browser then shows publishing on this page and on Manage merchants. This only hides the form. What protects the repository is that GitHub refuses keys without write access.
 - Publishing needs a GitHub key that can write to this repository. The key is sent only to GitHub and is kept in the browser only if "Remember it" is ticked. Without a key, save the file and upload it to `merchants/` by hand.
 - Pictures are optional. A merchant borrows the built-in art for the goods it sells until it has its own: open it under **Start from**, add pictures and publish again.

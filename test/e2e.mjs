@@ -350,6 +350,28 @@ try {
   await room(() => { delete window.room.metadata.other; });
   step('a full room is reported, not silently lost');
 
+  // A browser can hold an old copy of the page: whatever it was built with, it has to show what is published now
+  const merchantsIn = async (answer) => {
+    const tab = await context.newPage();
+    tab.on('pageerror', (e) => errors.push(String(e)));
+    await tab.route('**/published.json?*', answer);
+    await tab.goto(page.url());
+    const pop = tab.frameLocator('iframe[name="gm-pop"]');
+    await pop.getByText('Choose a merchant').waitFor();
+    const names = await pop.getByLabel('Stall setup').getByRole('button').allInnerTexts();
+    await tab.close();
+    return names;
+  };
+  const late = await merchantsIn(async (r) => {
+    const now = await (await r.fetch()).json();
+    now.merchants.push({ id: 'm-late', name: 'Late Arrival', blurb: 'Lamps', stock: 'arcane', saved: 1 });
+    now.catalog.changes['shop:stables'] = { removed: true };
+    return r.fulfill({ json: now, headers: { 'access-control-allow-origin': '*' } });
+  });
+  assert.ok(late.includes('Late Arrival') && !late.includes('Stables & Tack'), String(late));
+  assert.ok((await merchantsIn((r) => r.abort())).includes('Blacksmith'));
+  step('an old copy of the page still shows the latest merchants, and it opens without the list too');
+
   assert.equal(limited, 0, `rate limited ${limited} times`);
   step(live ? 'live API never rate limited us' : `API stayed under its limit (peak ${peak}/s of 50)`);
   assert.deepEqual(errors, []);

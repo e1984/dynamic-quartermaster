@@ -1,5 +1,6 @@
 import type { PresetId, Ruleset, SrdItem, Stock, StockEntry } from '../types/quartermaster';
 import { shopKey } from '../catalog';
+import { published } from '../published';
 import { fetchCategory, fetchItem, fetchMagicIndex } from './dnd5eClient';
 
 export interface Preset { id: PresetId; label: string; blurb: string; stock: Stock }
@@ -13,11 +14,11 @@ const BUILT_IN: (Omit<Preset, 'stock'> & { id: Stock })[] = [
 /** The five built-in merchants, then the ones added through the "Add a merchant" page. */
 export const ORIGINALS: Preset[] = [
   ...BUILT_IN.map((p) => ({ ...p, stock: p.id })),
-  ...__MERCHANTS__.map((m) => ({ id: m.id, label: m.name, blurb: m.blurb, stock: m.stock })),
+  ...published.merchants.map((m) => ({ id: m.id, label: m.name, blurb: m.blurb, stock: m.stock })),
 ];
 /** The same, with the names given on the "Manage merchants" page. A removed one still works where it's already set up. */
-export const PRESETS: Preset[] = ORIGINALS.map((p) => ({ ...p, label: __CATALOG__.changes[shopKey(p.id)]?.name ?? p.label }));
-export const OFFERED = PRESETS.filter((p) => !__CATALOG__.changes[shopKey(p.id)]?.removed);
+export const PRESETS: Preset[] = ORIGINALS.map((p) => ({ ...p, label: published.catalog.changes[shopKey(p.id)]?.name ?? p.label }));
+export const OFFERED = PRESETS.filter((p) => !published.catalog.changes[shopKey(p.id)]?.removed);
 const preset = (id: PresetId | null) => PRESETS.find((p) => p.id === id);
 // A room can remember a merchant that has since been taken out of the extension
 export const presetLabel = (id: PresetId) => preset(id)?.label ?? 'Merchant';

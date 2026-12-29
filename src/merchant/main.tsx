@@ -9,6 +9,7 @@ import {
   BLURB_LIMIT, checkPackage, MAX_VERSIONS, merchantId, NAME_LIMIT, PACKAGE_LIMIT, SLOT_IDS, SLOTS, STOCKS,
   type MerchantPackage, type PublishedMerchant, type Slot,
 } from '../merchantPackage';
+import { published } from '../published';
 import type { Stock } from '../types/quartermaster';
 import { ACTIONS_PAGE, ART_FOLDER, message, openMerchant, publish, publishedMerchants, REPO, toFile, untilLive, UPLOAD_PAGE } from './github';
 import { KeyField, useGitHubKey } from './KeyField';
@@ -228,7 +229,7 @@ function Page() {
                 <div>
                   <KeyField key_={github} />
                   {existing && !busy && status.kind !== 'live' && <p className="mt-3 text-brass">{existing.name} is already published. Publishing now replaces it.</p>}
-                  {id && __CATALOG__.changes[shopKey(id)]?.removed && <p className="mt-3 text-brass">This merchant is removed from the shop for now. Put it back on <a className="link" href={asset('manage-merchants.html')}>Manage merchants</a>, or nobody will see it.</p>}
+                  {id && published.catalog.changes[shopKey(id)]?.removed && <p className="mt-3 text-brass">This merchant is removed from the shop for now. Put it back on <a className="link" href={asset('manage-merchants.html')}>Manage merchants</a>, or nobody will see it.</p>}
                   <button className="action action-main mt-4" disabled={!!missing || tooBig || !key.trim() || busy}>
                     <Upload size={16} aria-hidden />{status.kind === 'saving' ? 'Saving to GitHub…' : status.kind === 'waiting' ? 'Going live…' : existing ? 'Replace merchant' : 'Publish merchant'}
                   </button>

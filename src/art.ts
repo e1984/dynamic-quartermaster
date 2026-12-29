@@ -1,5 +1,6 @@
 import { stockOf } from './api/presets';
 import { USUAL, type Crop } from './crop';
+import { published } from './published';
 import type { PresetId, ShopState } from './types/quartermaster';
 
 /**
@@ -23,7 +24,7 @@ const url = (file: string) => new URL(`${import.meta.env.BASE_URL}assets/${file}
 const fileOf = (family: Family, name: string) => `${FAMILIES[family].path}${name}.webp`;
 /** How the "Manage merchants" page refers to a picture */
 export const pictureKey = (family: Family, name: string) => fileOf(family, name).replace(/\.webp$/, '');
-const has = (family: Family, name: string) => __ART__.includes(fileOf(family, name)) && !__CATALOG__.changes[pictureKey(family, name)]?.removed;
+const has = (family: Family, name: string) => published.art.includes(fileOf(family, name)) && !published.catalog.changes[pictureKey(family, name)]?.removed;
 
 /** Which slot of the shop's look a picture fills. */
 export const slotOf = (family: Family, preset: PresetId) => (family === 'closed' || family === 'card' ? family : `${family}:${preset}`);
@@ -53,11 +54,11 @@ export function chosenKey(shop: Pick<ShopState, 'look'>, family: Family, preset:
   const name = chosenName(shop, family, preset);
   return name === null ? null : pictureKey(family, name);
 }
-export const cropOf = (key: string | null): Crop => (key !== null && __CATALOG__.changes[key]?.crop) || USUAL;
+export const cropOf = (key: string | null): Crop => (key !== null && published.catalog.changes[key]?.crop) || USUAL;
 /** A picture by its catalog key, if there is one. Anything else is refused, so a link can't show pictures from elsewhere. */
 export function pictureFrom(key: string) {
-  const moving = __MOVING__.find((f) => f === `moving/${key}.webp`);
-  return __ART__.includes(`${key}.webp`) ? { url: url(`${key}.webp`), moving: moving ? url(moving) : null, name: __CATALOG__.changes[key]?.name } : null;
+  const moving = published.moving.find((f) => f === `moving/${key}.webp`);
+  return published.art.includes(`${key}.webp`) ? { url: url(`${key}.webp`), moving: moving ? url(moving) : null, name: published.catalog.changes[key]?.name } : null;
 }
 
 /** The animated version of the picture in use, if it has one. GIF on the map, WebP in the panel. */
@@ -68,7 +69,7 @@ export function movingUrl(shop: Pick<ShopState, 'look'>, family: Family, preset:
 }
 const movingFile = (family: Family, name: string) => {
   const stem = `moving/${FAMILIES[family].path}${name}.`;
-  return __MOVING__.find((f) => f === `${stem}webp` || f === `${stem}gif`);
+  return published.moving.find((f) => f === `${stem}webp` || f === `${stem}gif`);
 };
 export const moves = (family: Family, name: string) => movingFile(family, name) !== undefined;
 
@@ -77,7 +78,7 @@ export const thumbUrl = (family: Family, name: string) => url(`thumb/${fileOf(fa
 
 const names = (family: Family) => {
   const { path } = FAMILIES[family];
-  return __ART__.filter((f) => f.startsWith(path)).map((f) => f.slice(path.length, -'.webp'.length)).sort();
+  return published.art.filter((f) => f.startsWith(path)).map((f) => f.slice(path.length, -'.webp'.length)).sort();
 };
 /** A stall's own versions, removed ones included. The standard one sorts first. */
 export function ownPictures(family: Family, preset: PresetId): string[] {
@@ -86,7 +87,7 @@ export function ownPictures(family: Family, preset: PresetId): string[] {
 }
 /** "stables" is version 1, "stables-a" version 2 */
 export const versionOf = (name: string) => (/-[a-z]$/.test(name) ? name.charCodeAt(name.length - 1) - 95 : 1);
-export const givenName = (family: Family, name: string) => __CATALOG__.changes[pictureKey(family, name)]?.name;
+export const givenName = (family: Family, name: string) => published.catalog.changes[pictureKey(family, name)]?.name;
 
 /** Everything the GM can choose from: this stall's own versions, then the rest of the family. */
 export function choices(family: Family, preset: PresetId): { own: string[]; others: string[] } {
