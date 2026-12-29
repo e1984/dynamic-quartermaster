@@ -1,0 +1,31 @@
+@import '@fontsource/cinzel/600.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '../index.css';
+
+/* Dark checkboxes, menus and scroll bars */
+:root { color-scheme: dark; }
+
+/* The look of the public pages: Add a merchant and Manage merchants */
+@layer components {
+  .page-title { @apply font-display text-[30px]/[38px] font-semibold tracking-[0.02em] text-brass text-balance; }
+  .card { @apply rounded-xl border border-line bg-walnut p-6 max-sm:p-4; }
+  .card-title { @apply font-display text-[17px]/6 font-semibold tracking-[0.02em]; }
+  .tile { @apply rounded-lg border border-line bg-espresso p-3; }
+  .label { @apply text-[13px]/[18px] font-medium; }
+  .small { @apply text-xs/4 font-medium text-pewter; }
+  .link { @apply text-brass underline underline-offset-2 hover:text-brass-light; }
+  .input { @apply w-full rounded-md border border-line-strong bg-espresso px-3 py-2 text-sm/[22px] text-cream transition-colors duration-[120ms] placeholder:text-pewter/80 focus:border-brass disabled:opacity-60; }
+  .input-small { @apply min-w-0 flex-1 rounded border border-line-strong bg-espresso px-2 py-1 text-xs/4 placeholder:text-pewter focus:border-brass disabled:opacity-60; }
+  .action { @apply inline-flex items-center justify-center gap-2 rounded-md border px-3 py-2 text-[13px]/[18px] font-medium transition-colors duration-[120ms]; }
+  .action-main { @apply border-transparent bg-brass px-4 font-semibold text-espresso hover:not-disabled:bg-brass-light; }
+  .action-plain { @apply border-line-strong bg-oak hover:not-disabled:border-brass; }
+  .action-danger { @apply border-crimson bg-espresso text-crimson-light hover:not-disabled:bg-crimson hover:not-disabled:text-white; }
+  .action-icon { @apply inline-flex size-7 shrink-0 items-center justify-center rounded border border-line bg-oak text-pewter transition-colors duration-[120ms] hover:not-disabled:border-brass hover:not-disabled:text-cream; }
+  .tick { @apply size-4 accent-brass; }
+  /* See-through artwork, and a stand-in battle map */
+  .checker { background: repeating-conic-gradient(#3a3029 0% 25%, #2b231d 0% 50%) 0 0 / 16px 16px; }
+  .map-grid { background: linear-gradient(to right, rgb(255 255 255 / 0.12) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(to bottom, rgb(255 255 255 / 0.12) 1px, transparent 1px) 0 0 / 24px 24px, #3d4d32; }
+}

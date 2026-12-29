@@ -26,11 +26,11 @@ export function CropModal({ src, title, crop: start, onDone, onClose }: { src: s
   }
 
   return (
-    <dialog ref={ref} aria-labelledby="crop-title" onClose={onClose} className="m-auto max-h-[calc(100%-24px)] w-[calc(100%-24px)] max-w-3xl overflow-y-auto rounded-xl border border-brass/30 bg-espresso p-5 text-cream backdrop:bg-black/65">
+    <dialog ref={ref} aria-labelledby="crop-title" onClose={onClose} className="m-auto max-h-[calc(100%-24px)] w-[calc(100%-24px)] max-w-3xl overflow-y-auto rounded-xl border border-line-strong bg-espresso p-5 text-cream backdrop:bg-black/65">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <h2 id="crop-title" className="font-display text-lg font-semibold leading-tight">Crop {title}</h2>
-          <p className="mt-1 text-pewter">Drag the frame to what the shop should show.</p>
+          <p className="mt-1 text-pewter">Drag the frame to what the shop and the map token should show.</p>
         </div>
         <button className="btn-icon" aria-label="Close without changing" onClick={() => ref.current?.close()}><X size={18} /></button>
       </div>
@@ -48,19 +48,21 @@ export function CropModal({ src, title, crop: start, onDone, onClose }: { src: s
         <div>
           <p className="mb-2 font-medium">In the shop</p>
           <Face src={src} crop={crop} alt="Preview of the crop" className="size-36 rounded-xl border-2 border-brass/60" />
+          <p className="mb-2 mt-4 font-medium">On the map</p>
+          <Face src={src} crop={crop} alt="Preview of the token" className="size-20 rounded-full border-2 border-brass" />
           <label className="mt-5 block">
             <span className="mb-1 block font-medium">Zoom</span>
             <input type="range" className="w-full accent-brass" min={0} max={1 - SMALLEST} step={0.01} value={1 - size} onChange={(e) => setCrop(zoom(crop, 1 - Number(e.target.value)))} />
           </label>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button className="btn btn-plain" onClick={() => setCrop(WHOLE)}>Show whole picture</button>
-            <button className="btn btn-plain" onClick={() => setCrop(USUAL)}>Reset</button>
+            <button className="action action-plain" onClick={() => setCrop(WHOLE)}>Show whole picture</button>
+            <button className="action action-plain" onClick={() => setCrop(USUAL)}>Reset</button>
           </div>
         </div>
       </div>
       <div className="mt-6 flex justify-end gap-2">
-        <button className="btn btn-plain" onClick={() => ref.current?.close()}>Cancel</button>
-        <button className="btn btn-brass" onClick={() => { onDone(crop); ref.current?.close(); }}>Use this crop</button>
+        <button className="action action-plain" onClick={() => ref.current?.close()}>Cancel</button>
+        <button className="action action-main" onClick={() => { onDone(crop); ref.current?.close(); }}>Use this crop</button>
       </div>
     </dialog>
   );

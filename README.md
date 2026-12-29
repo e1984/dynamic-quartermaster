@@ -70,13 +70,21 @@ Open **Manage** next to the merchant buttons, or go to <https://e1984.github.io/
 - A crop is a square inside the picture, stored as numbers (`src/crop.ts`). The picture itself stays whole, and clicking a merchant or stall in the shop shows all of it.
 - A room using a removed picture gets that shop's next one. A removed shop that is already set up keeps running until the GM picks another.
 
+## Merchant tokens
+
+Dragging the merchant's picture from the shop onto the map places a round token, one square in size, with the shop's name as its Owlbear text. GMs can also click to place one. Players can do either if the room lets them create characters.
+
+- The build makes a token from every merchant picture with its saved crop (`scripts/tokens.ts`), in `assets/token/`. A changed crop also reaches tokens already on maps, once browsers fetch the picture again.
+- A merchant can have token pictures of its own, from the Add a merchant page or a zip. Those are used first, and the GM can switch under **Customize look**.
+- A panel can't see a drop outside itself, so a see-through page covers the room during the drag and takes the drop (`place.html`, `src/place.ts`).
+
 ## Add artwork in bulk
 
 Upload a zip of pictures to [`art/`](art/README.md). The build unpacks it (`scripts/import-zips.ts`).
 
 ## Animated artwork
 
-Animated GIF and WebP files work on the Add a merchant page and in zips. Every picture keeps a still version. `scripts/moving.ts` adds a moving one in `assets/moving/`: animated WebP for the panel, GIF at 150 px per square for the map. Animations over 4 MB after converting stay still, as do item cards. People whose device asks for reduced motion see the still pictures in the panel.
+Animated GIF and WebP files work on the Add a merchant page and in zips. Every picture keeps a still version. `scripts/moving.ts` adds a moving one in `assets/moving/`: animated WebP for the panel, GIF at 150 px per square for the map. Animations over 4 MB after converting stay still, as do item cards and tokens. People whose device asks for reduced motion see the still pictures in the panel.
 
 ## Item cards
 

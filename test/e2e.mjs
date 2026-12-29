@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
+import sharp from 'sharp';
 import { preview } from 'vite';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
@@ -165,6 +166,68 @@ try {
   assert.match(readFileSync(await dl.path(), 'utf8'), /Longsword,1,13\.5,3,/);
   assert.equal(await btn(p1, 'Clear pack').count(), 0);
   step('item cards start hidden, and only their owner, the GM or a permitted player can show them; CSV exports; players cannot clear the pack');
+
+  // Dragging the merchant's picture onto the map
+  const tokens = () => room(() => window.room.items.filter((i) => i.layer === 'CHARACTER'));
+  const face = (f) => f.getByRole('button', { name: 'The Blacksmith merchant' });
+  const sheet = () => page.locator('iframe.full').count();
+  const drag = async (f, x, y, wait = true) => {
+    await face(f).scrollIntoViewIfNeeded();
+    const b = await face(f).boundingBox();
+    await page.mouse.move(b.x + 40, b.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 60, b.y + 60, { steps: 3 });
+    if (wait) {
+      await page.locator('iframe.full').waitFor();
+      await page.frameLocator('iframe.full').locator('#hint').waitFor({ state: 'attached' });
+      await page.waitForTimeout(500);
+    }
+    await page.mouse.move(x, y, { steps: 4 });
+    await page.mouse.up();
+  };
+  assert.equal(await face(p1).getAttribute('draggable'), 'false');
+  await drag(gm, 1000, 400);
+  await until('token', async () => (await tokens()).length === 1 && (await sheet()) === 0);
+  const [token] = await tokens();
+  assert.deepEqual([token.position, token.name, token.text.plainText, token.textItemType, token.visible], [{ x: 975, y: 375 }, 'Blacksmith', 'Blacksmith', 'LABEL', true]);
+  assert.deepEqual([token.image.width, token.image.height, token.grid], [400, 400, { dpi: 400, offset: { x: 200, y: 200 } }]);
+  assert.match(token.image.url, /assets\/token\/portrait-blacksmith\.webp$/);
+  const { data: px, info } = await sharp(await page.request.get(token.image.url).then((r) => r.body())).raw().toBuffer({ resolveWithObject: true });
+  const alpha = (x, y) => px[(y * info.width + x) * info.channels + 3];
+  assert.deepEqual([info.width, info.channels, alpha(5, 5), alpha(394, 394), alpha(200, 200), alpha(200, 6)], [400, 4, 0, 0, 255, 255]);
+  step('dragging the merchant onto the map places a round one-square token with the shop name');
+
+  await drag(gm, 200, 500);
+  await page.mouse.move(210, 505);
+  await until('sheet gone', async () => (await sheet()) === 0);
+  assert.equal((await tokens()).length, 1);
+  await face(gm).click();
+  await page.locator('iframe.modal:not(.full)').waitFor();
+  await page.frameLocator('iframe.modal').getByRole('button', { name: 'Close' }).click();
+  await until('viewer gone', async () => (await page.locator('iframe.modal').count()) === 0);
+  step('dropping it back on the panel cancels, and a click still opens the picture');
+
+  await room(() => window.setPermissions(['NOTE_CREATE', 'CHARACTER_CREATE']));
+  await until('player may drag', async () => (await face(p1).getAttribute('draggable')) === 'true');
+  // Let go before the sheet is up: a click finishes it
+  await drag(p1, 1000, 100, false);
+  await page.frameLocator('iframe.full').locator('#hint').waitFor({ state: 'attached' });
+  await page.waitForTimeout(500);
+  await page.mouse.move(1100, 200, { steps: 2 });
+  await page.frameLocator('iframe.full').getByText('Click where Blacksmith should stand').waitFor();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/placing.png` });
+  await page.mouse.click(1100, 200);
+  await until('second token', async () => (await tokens()).length === 2 && (await sheet()) === 0);
+  await btn(gm, 'click to place one').click();
+  await btn(page.frameLocator('iframe.full'), 'Cancel').click();
+  await until('cancelled', async () => (await sheet()) === 0);
+  await room(() => { window.room.sceneReady = false; });
+  await btn(gm, 'click to place one').click();
+  await toast('Greta', 'Open a scene first');
+  await until('closed', async () => (await sheet()) === 0);
+  await room(() => { window.room.sceneReady = true; window.setPermissions(['NOTE_CREATE']); });
+  assert.equal((await tokens()).length, 2);
+  step('players with permission can place it too, by dragging or clicking; without a scene it says why not');
 
   await room(() => window.clickMenu('Pip'));
   await until('popover opens', () => room(() => window.room.opened.includes('Pip')));

@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { importCatalog } from './scripts/import-catalog';
 import { importMerchants } from './scripts/import-merchants';
 import { importZips } from './scripts/import-zips';
+import { tokenFrom } from './scripts/tokens';
 
 // Set BASE_PATH when hosting under a sub-path, e.g. BASE_PATH=/dynamic-quartermaster/ for GitHub Pages.
 const base = process.env.BASE_PATH ?? '/';
@@ -41,6 +42,14 @@ const zipped = process.env.VITEST ? new Map<string, Buffer>() : (await importZip
 const retired = (f: string) => isMoving(f) && zipped.has(f.slice('moving/'.length).replace(/\.\w+$/, '.webp'));
 const art = [...new Set([...listArt().filter((f) => !retired(f)), ...[...zipped.keys()].filter((f) => !f.startsWith('thumb/'))])];
 
+/** Every merchant's round map token, cropped as chosen on the "Manage merchants" page. Made only for a build. */
+async function* tokens() {
+  for (const file of art.filter((f) => f.startsWith('portrait/'))) {
+    const crop = catalog.changes[file.replace(/\.webp$/, '')]?.crop;
+    yield [`token/${file.slice('portrait/'.length)}`, await tokenFrom(zipped.get(file) ?? resolve(assets, file), crop)] as const;
+  }
+}
+
 export default defineConfig({
   base,
   define: { __ART__: JSON.stringify(art.filter((f) => !isMoving(f))), __MOVING__: JSON.stringify(art.filter(isMoving)), __MERCHANTS__: JSON.stringify(merchants), __CATALOG__: JSON.stringify(catalog) },
@@ -58,12 +67,14 @@ export default defineConfig({
       configResolved(config) {
         outDir = resolve(config.root, config.build.outDir);
       },
-      closeBundle() {
-        for (const [name, data] of zipped) {
+      async closeBundle() {
+        const put = (name: string, data: Buffer) => {
           const out = resolve(outDir, 'assets', name);
           mkdirSync(dirname(out), { recursive: true });
           writeFileSync(out, data);
-        }
+        };
+        for (const [name, data] of zipped) put(name, data);
+        for await (const [name, data] of tokens()) put(name, data);
         const file = resolve(outDir, 'manifest.json');
         if (!existsSync(file)) return;
         const m = JSON.parse(readFileSync(file, 'utf8'));
@@ -79,6 +90,6 @@ export default defineConfig({
   // Owlbear Rodeo loads the extension from another origin.
   server: { cors: true },
   preview: { cors: true },
-  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), background: resolve(__dirname, 'background.html'), merchant: resolve(__dirname, 'new-merchant.html'), manage: resolve(__dirname, 'manage-merchants.html'), guide: resolve(__dirname, 'guide.html') } } },
+  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), background: resolve(__dirname, 'background.html'), merchant: resolve(__dirname, 'new-merchant.html'), manage: resolve(__dirname, 'manage-merchants.html'), guide: resolve(__dirname, 'guide.html'), place: resolve(__dirname, 'place.html') } } },
   test: { include: ['test/**/*.test.ts'] },
 });

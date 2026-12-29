@@ -24,19 +24,22 @@ const portrait = svg(1024, 1024,
 const lines = [300, 600].map((x) => `<path d="M${x} 0V600" stroke="#21c7ff" stroke-width="4"/>`).join('') + '<path d="M0 300H900" stroke="#21c7ff" stroke-width="4"/>';
 const map = svg(900, 600, lines + text(450, 120, 'STALL ON THE MAP  900 × 600', 40, 'middle') + text(450, 175, 'Seen from above', 30, 'middle') + text(450, 420, 'Leave the background see-through', 30, 'middle') + text(450, 465, 'One square = 5 feet', 30, 'middle'));
 
+const token = svg(400, 400, '<circle cx="200" cy="200" r="198" fill="#ff2fa0" fill-opacity=".22" stroke="#ff2fa0" stroke-width="4" stroke-dasharray="14 10"/>' + text(200, 185, 'TOKEN', 34, 'middle') + text(200, 225, '400 × 400', 26, 'middle') + text(200, 262, 'See-through outside', 18, 'middle'));
+
 const readme = `DYNAMIC QUARTERMASTER: MERCHANT ART TEMPLATE
 
-A merchant has up to three pictures. You can make several versions of each.
+A merchant has up to four pictures. You can make several versions of each.
 
   stall-guide.png          1600 x 900    The shop from the street
   merchant-guide.png       1024 x 1024   The shopkeeper, waist up
   stall-on-map-guide.png   900 x 600     The stall from above, see-through background
+  token-guide.png          400 x 400     The shopkeeper's round map token (optional)
 
 HOW TO USE THE GUIDES
 1. Open a guide in your art program. It is see-through, so keep it as the top layer.
 2. Paint on layers below it.
-3. HIDE THE GUIDE LAYER, then export. PNG is best, and the stall on the map must be a PNG
-   or WebP to keep its see-through background.
+3. HIDE THE GUIDE LAYER, then export. PNG is best, and the stall on the map and the token
+   must be PNG or WebP to keep their see-through background.
 
 GOOD TO KNOW
 - Pink boxes are covered by the shop's own buttons and pictures, or show what players see.
@@ -46,14 +49,15 @@ GOOD TO KNOW
 - Other sizes work, but are cropped or shrunk to fit.
 - Pictures can move: export an animated GIF or WebP up to 8 MB, 2 to 4 seconds long,
   that loops smoothly. On the map, animations lose soft shadows and glows.
-- Any picture you skip uses the built-in artwork.
+- Any picture you skip uses the built-in artwork. A skipped token is made from the merchant
+  picture: the pink box, cut to a circle.
 
 WHEN YOU'RE DONE
 Add the pictures here:
 https://e1984.github.io/dynamic-quartermaster/new-merchant.html
 `;
 mkdirSync(out, { recursive: true });
-const files = { 'stall-guide.png': await front, 'merchant-guide.png': await portrait, 'stall-on-map-guide.png': await map, 'README.txt': strToU8(readme.replace(/\n/g, '\r\n')) };
+const files = { 'stall-guide.png': await front, 'merchant-guide.png': await portrait, 'stall-on-map-guide.png': await map, 'token-guide.png': await token, 'README.txt': strToU8(readme.replace(/\n/g, '\r\n')) };
 const zip = zipSync(files, { mtime: '2025-01-01T00:00:00' });
 writeFileSync(`${out}/merchant-template.zip`, zip);
 if (process.argv[2]) for (const [name, data] of Object.entries(files)) writeFileSync(resolve(process.argv[2], name), data);

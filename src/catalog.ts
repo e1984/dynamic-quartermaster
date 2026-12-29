@@ -18,7 +18,7 @@ export const EMPTY: Catalog = { format: 1, saved: 0, changes: {} };
 export const isCatalogFile = (name: string) => /^catalog\b.*\.json$/i.test(name);
 export const shopKey = (id: string) => `shop:${id}`;
 
-const KEY = /^(shop:[a-z0-9-]{1,40}|(portrait|stall-front|stall-map|card)\/[a-z0-9-]{1,60})$/;
+const KEY = /^(shop:[a-z0-9-]{1,40}|(portrait|stall-front|stall-map|token|card)\/[a-z0-9-]{1,60})$/;
 
 /** Returns a clean copy, or throws with the reason it can't be used. */
 export function checkCatalog(raw: unknown): Catalog {

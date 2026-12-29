@@ -8,6 +8,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import sharp from 'sharp';
 import { preview } from 'vite';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
@@ -60,7 +61,9 @@ try {
   await btn('Remove Merchant version 2').click();
   await btn('Put back Merchant version 2').click();
   await page.getByLabel('Shop name').pressSequentially('Marta’s Sundries');
+  await page.getByRole('tab', { name: /^Stall \(/ }).click();
   await btn('Remove Stall version 3').click();
+  await page.getByRole('tab', { name: /^Merchant/ }).click();
   await page.getByText('4 changes not saved').waitFor();
   await btn('Crop Merchant version 9').click();
   const frame = page.getByRole('application', { name: /Crop frame/ });
@@ -82,18 +85,25 @@ try {
   await btn('Show whole picture').click();
   await btn('Use this crop').click();
   await page.getByText('5 changes not saved').waitFor();
+  await page.getByRole('tab', { name: /^Token/ }).click();
+  const made = page.getByRole('group', { name: 'Token from Merchant version 9' }).locator('img');
+  assert.ok((await made.getAttribute('style')).includes('width: 200%'), 'the token follows the crop');
+  await shot(page, 'manage-token', false);
+  await page.getByRole('tab', { name: /^Merchant/ }).click();
   await page.evaluate(() => scrollTo(0, 0));
   await shot(page, 'manage', false);
   await shops.getByRole('button', { name: 'Stables & Tack' }).click();
   await btn('Remove shop').click();
   await btn('Put shop back').waitFor();
-  const maps = page.getByRole('region', { name: 'Stall on the map' });
+  await page.getByRole('tab', { name: /^Stall \(/ }).click();
+  await page.getByRole('tab', { name: /^Stall \(/ }).press('ArrowRight');
+  const maps = page.getByRole('tabpanel', { name: /^Stall on map/ });
   const bins = maps.getByRole('button', { name: /^Remove/ });
   while (await bins.count() > 1) await bins.first().click();
   assert.ok(await bins.first().isDisabled());
   await shot(page, 'manage-removed', false);
   while (await maps.getByRole('button', { name: /^Put back/ }).count()) await maps.getByRole('button', { name: /^Put back/ }).first().click();
-  await shops.getByRole('button', { name: 'Closed stalls and item cards' }).click();
+  await shops.getByRole('button', { name: 'Closed stalls & item cards' }).click();
   await btn('Remove Closed stall version 1').click();
   await page.getByText('7 changes not saved').waitFor();
   step('shops and pictures can be removed, put back and named, and the last picture stays');
@@ -155,6 +165,12 @@ try {
   assert.equal((await srcs())[1], 'portrait-general-store-h.webp');
   const face = await gm.getByAltText('The Marta’s Sundries merchant').evaluate((i) => { const a = i.getBoundingClientRect(), p = i.closest('span').getBoundingClientRect(); return [(p.left - a.left) / a.width, (p.top - a.top) / a.width, p.width / a.width]; });
   face.forEach((n, i) => assert.ok(Math.abs(n - crop[i]) < 0.02, `${face} is ${crop}`));
+  // The token was made with the new crop
+  const mean = async (left, file) => (await sharp(await sharp(file).extract({ left, top: 150, width: 100, height: 100 }).toBuffer()).stats()).channels.slice(0, 3).map((c) => c.mean);
+  const cropped = await sharp(await page.request.get('http://localhost:4801/assets/portrait/portrait-general-store-h.webp').then((r) => r.body()))
+    .extract({ left: Math.round(crop[0] * 1024), top: Math.round(crop[1] * 1024), width: 512, height: 512 }).resize(400, 400).png().toBuffer();
+  const [want, got] = await Promise.all([mean(150, cropped), mean(150, await page.request.get('http://localhost:4801/assets/token/portrait-general-store-h.webp').then((r) => r.body()))]);
+  want.forEach((n, i) => assert.ok(Math.abs(n - got[i]) < 3, `${got} is ${want}`));
   await gm.locator('header').screenshot(process.env.SHOTS ? { path: `${process.env.SHOTS}/header.png` } : {});
   await gm.getByRole('button', { name: 'The Marta’s Sundries merchant' }).click();
   const viewer = room.frameLocator('iframe[name="gm-modal"]');

@@ -9,16 +9,17 @@ export interface MerchantPackage {
   stock: Stock;
   /** When it was made, so the page can tell its version is live */
   saved: number;
-  /** Pictures as data URLs. The first of each is the standard one. */
+  /** Pictures as data URLs. The first of each is the standard one. Files made before tokens existed have none. */
   images: Record<Slot, string[]>;
 }
 export type PublishedMerchant = Pick<MerchantPackage, 'id' | 'name' | 'blurb' | 'stock' | 'saved'>;
 
-export type Slot = 'front' | 'portrait' | 'map';
+export type Slot = 'front' | 'portrait' | 'map' | 'token';
 export const SLOTS: Record<Slot, { label: string; width: number; height: number; transparent: boolean; path: string }> = {
   front: { label: 'Stall', width: 1600, height: 900, transparent: false, path: 'stall-front/stall-front-' },
   portrait: { label: 'Merchant', width: 1024, height: 1024, transparent: false, path: 'portrait/portrait-' },
-  map: { label: 'Stall on the map', width: 900, height: 600, transparent: true, path: 'stall-map/stall-map-' },
+  map: { label: 'Map stall', width: 900, height: 600, transparent: true, path: 'stall-map/stall-map-' },
+  token: { label: 'Token', width: 400, height: 400, transparent: true, path: 'token/token-' },
 };
 export const SLOT_IDS = Object.keys(SLOTS) as Slot[];
 export const STOCKS: Record<Stock, string> = {
@@ -53,8 +54,10 @@ export function checkPackage(raw: unknown): MerchantPackage {
   if (typeof m.blurb !== 'string' || m.blurb.length > BLURB_LIMIT) throw new Error('has no usable description');
   if (!Object.keys(STOCKS).includes(m.stock)) throw new Error('does not say what it sells');
   if (typeof m.saved !== 'number') throw new Error('has no date');
+  if (typeof m.images !== 'object' || m.images === null) throw new Error('has no pictures');
+  m.images.token ??= [];
   for (const slot of SLOT_IDS) {
-    const list = m.images?.[slot];
+    const list = m.images[slot];
     if (!Array.isArray(list) || list.length > MAX_VERSIONS || !list.every((i) => typeof i === 'string' && DATA_URL.test(i))) {
       throw new Error(`has unusable pictures for "${SLOTS[slot].label}"`);
     }

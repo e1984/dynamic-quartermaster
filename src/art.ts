@@ -11,9 +11,13 @@ const FAMILIES = {
   portrait: { path: 'portrait/portrait-', standard: '' },
   map: { path: 'stall-map/stall-map-', standard: '' },
   closed: { path: 'stall-front/stall-front-', standard: 'closed' },
+  token: { path: 'token/token-', standard: '' },
   card: { path: 'card/item-card', standard: '' },
 } as const;
 export type Family = keyof typeof FAMILIES;
+
+/** The choice of token that follows the merchant's portrait, instead of a token picture */
+export const FROM_PORTRAIT = 'portrait';
 
 const url = (file: string) => new URL(`${import.meta.env.BASE_URL}assets/${file}`, location.href).href;
 const fileOf = (family: Family, name: string) => `${FAMILIES[family].path}${name}.webp`;
@@ -29,6 +33,11 @@ export const standardName = (family: Family, preset: PresetId) =>
 /** The picture in use, or null if its artwork hasn't been delivered. */
 export function chosenName(shop: Pick<ShopState, 'look'>, family: Family, preset: PresetId): string | null {
   const choice = shop.look[slotOf(family, preset)];
+  if (family === 'token') {
+    // Never borrowed by itself: without a token of its own, a merchant's token is made from its portrait
+    if (choice === FROM_PORTRAIT) return null;
+    return choice !== undefined && has(family, choice) ? choice : ownPictures(family, preset).find((name) => has(family, name)) ?? null;
+  }
   if (choice !== undefined && has(family, choice)) return choice;
   // An added merchant can come without some pictures; it borrows those from the built-in one selling the same things
   // If the usual picture was removed, the next of its own versions steps in
@@ -87,6 +96,15 @@ export function choices(family: Family, preset: PresetId): { own: string[]; othe
     others: family === 'closed' || family === 'card' ? [] : names(family).filter((n) => !own.includes(n) && !n.startsWith('closed') && has(family, n)),
   };
 }
+
+/** The file in assets/token/ for the merchant in use: its own token picture, or the one the build makes from its cropped portrait. */
+export function tokenName(shop: Pick<ShopState, 'look'>, preset: PresetId): string | null {
+  const own = chosenName(shop, 'token', preset);
+  if (own !== null) return `token-${own}`;
+  const portrait = chosenName(shop, 'portrait', preset);
+  return portrait === null ? null : `portrait-${portrait}`;
+}
+export const tokenUrl = (name: string) => url(`token/${name}.webp`);
 
 /** Pixel sizes of the map stalls: 300 px per map square. */
 export const STALL_DPI = 300;

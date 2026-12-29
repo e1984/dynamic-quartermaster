@@ -1,7 +1,8 @@
-import type { ImgHTMLAttributes } from 'react';
-import { chosenKey, chosenUrl, cropOf, movingUrl } from '../art';
+import { useRef, type DragEvent, type ImgHTMLAttributes } from 'react';
+import { chosenKey, chosenUrl, cropOf, movingUrl, tokenName, tokenUrl } from '../art';
 import { PRESETS, presetLabel } from '../api/presets';
 import { cropStyle, USUAL, type Crop } from '../crop';
+import { DRAG_TYPE, openPlacing, useMayPlace } from '../obr/token';
 import { useStore } from '../obr/useObrSync';
 import type { PresetId, ShopState } from '../types/quartermaster';
 import { openPicture } from './Viewer';
@@ -21,13 +22,15 @@ export function Art({ src, moving, ...rest }: { src: string; moving?: string | n
 export function Face({ src, moving, alt, crop = USUAL, className = '' }: { src: string; moving?: string | null; alt: string; crop?: Crop; className?: string }) {
   return (
     <span className={`relative block shrink-0 overflow-hidden bg-espresso ${className}`}>
-      <Art src={src} moving={moving} alt={alt} style={cropStyle(crop)} className="object-cover" />
+      <Art src={src} moving={moving} alt={alt} draggable={false} style={cropStyle(crop)} className="object-cover" />
     </span>
   );
 }
 
 export function ShopHeader() {
   const { shop, isGM } = useStore();
+  const mayPlace = useMayPlace(isGM);
+  const dragPicture = useRef<HTMLImageElement>(null);
   const preset = shop.isOpen || isGM ? shop.preset : null;
   const info = PRESETS.find((p) => p.id === preset);
   // Which stall stands behind the closed shutters doesn't matter: that picture is shared
@@ -37,7 +40,17 @@ export function ShopHeader() {
   const faceKey = preset && chosenKey(shop, 'portrait', preset);
   const movingFront = preset ? movingUrl(shop, 'front', preset) : movingUrl(shop, 'closed', 'blacksmith');
 
+  const token = mayPlace && preset ? tokenName(shop, preset) : null;
+  const look = () => faceKey && openPicture(faceKey);
+  const startDrag = (e: DragEvent) => {
+    e.dataTransfer.setData(DRAG_TYPE, '1');
+    e.dataTransfer.effectAllowed = 'copy';
+    if (dragPicture.current) e.dataTransfer.setDragImage(dragPicture.current, 36, 36);
+    openPlacing(shop, preset!, e);
+  };
+
   return (
+    <>
     <header className="relative">
       <div className={`relative ${front ? 'aspect-video' : 'h-24'} overflow-hidden bg-gradient-to-b from-walnut to-espresso`}>
         {front && <Art src={front} moving={movingFront} alt="" className="size-full object-cover" />}
@@ -49,9 +62,15 @@ export function ShopHeader() {
       </div>
       <div className={`pointer-events-none relative flex items-end gap-3 px-3 pb-3 ${face ? '-mt-24' : '-mt-10'}`}>
         {face && faceKey && (
-          <button className="pointer-events-auto shrink-0 cursor-zoom-in rounded-xl shadow-lg" title="See the whole picture" onClick={() => openPicture(faceKey)}>
+          // Not a <button>: Firefox doesn't let those be dragged
+          <div
+            role="button" tabIndex={0} className={`pointer-events-auto shrink-0 select-none rounded-xl shadow-lg ${token ? 'cursor-grab' : 'cursor-zoom-in'}`}
+            title={token ? 'Drag onto the map for a token. Click to see the whole picture.' : 'See the whole picture'}
+            draggable={token !== null} onDragStart={startDrag} onClick={look}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); look(); } }}
+          >
             <Face src={face} moving={movingUrl(shop, 'portrait', preset)} crop={cropOf(faceKey)} alt={`The ${info?.label ?? 'stall'} merchant`} className="size-36 rounded-xl border-2 border-brass/60 hover:border-brass" />
-          </button>
+          </div>
         )}
         <div className="min-w-0">
           <h1 className="line-clamp-2 font-display text-xl font-semibold leading-tight">
@@ -61,6 +80,9 @@ export function ShopHeader() {
         </div>
       </div>
     </header>
+    {/* What the pointer carries. It has to be on the page, so it waits out of sight. */}
+    {token && <img ref={dragPicture} src={tokenUrl(token)} alt="" aria-hidden className="fixed -left-96 top-0 size-[72px]" />}
+    </>
   );
 }
 

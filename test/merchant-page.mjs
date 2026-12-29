@@ -58,14 +58,17 @@ try {
   await page.getByText('Shown first. Animated.', { exact: true }).waitFor();
   await page.getByText(/Edges were cropped.*may look soft/).waitFor();
   await page.getByLabel('Add Merchant picture').setInputFiles([await art('portrait/portrait-apothecary-b.webp', 1024, 1024)]);
-  await page.getByLabel('Add Stall on the map picture').setInputFiles([await png('box.png', 900, 600)]);
+  await page.getByLabel('Add Map stall picture').setInputFiles([await png('box.png', 900, 600)]);
   await page.getByText(/will show as a box/).waitFor();
-  await page.getByRole('button', { name: 'Remove Stall on the map version 1' }).click();
-  await page.getByLabel('Add Stall on the map picture').setInputFiles([await gif('stall-map/stall-map-arcane.webp', 450, 300)]);
-  await page.getByAltText('Stall on the map version 1').waitFor();
+  await page.getByRole('button', { name: 'Remove Map stall version 1' }).click();
+  await page.getByLabel('Add Map stall picture').setInputFiles([await gif('stall-map/stall-map-arcane.webp', 450, 300)]);
+  await page.getByAltText('Map stall version 1').waitFor();
   assert.equal(await page.getByText(/will show as a box/).count(), 0);
   await page.getByLabel('Add Merchant picture').setInputFiles([{ name: 'notes.png', mimeType: 'image/png', buffer: Buffer.from('nope') }]);
   await page.getByText(/notes\.png: That file isn't a picture/).waitFor();
+  await page.getByLabel('Add Token picture').setInputFiles([await png('token.png', 300, 300)]);
+  await page.getByText('Shown first. Smaller than 400 × 400, so it may look soft. Cut to a circle.').waitFor();
+  assert.ok((await page.getByAltText('Token on the map').getAttribute('src')).startsWith('data:image/'));
   await shot(page, 'merchant-page');
   step('the page fits, crops and warns about artwork');
 
@@ -133,6 +136,17 @@ try {
   await gm.getByRole('button', { name: 'Stall version 2' }).click();
   await gm.getByRole('button', { name: 'Close', exact: true }).click();
   await shot(room, 'merchant-room');
+  await gm.getByRole('button', { name: 'click to place one' }).click();
+  await room.frameLocator('iframe.full').getByText('Click where ZZ Test & Möth').waitFor();
+  await room.mouse.click(1000, 300);
+  await room.waitForFunction(() => window.room.items.some((i) => i.layer === 'CHARACTER' && i.image.url.endsWith('token/token-m-zztestmoth.webp') && i.text.plainText === 'ZZ Test & Möth'));
+  await gm.getByRole('button', { name: 'Customize look' }).click();
+  await gm.getByRole('tab', { name: 'Token' }).click();
+  await gm.getByRole('button', { name: 'Token version 1', pressed: true }).waitFor();
+  await gm.getByRole('button', { name: 'Made from the merchant’s picture' }).click();
+  await gm.getByAltText('Current choice: Token').and(gm.locator('[src$="token/portrait-m-zztestmoth.webp"]')).waitFor();
+  await shot(room, 'token-look');
+  await gm.getByRole('button', { name: 'Close', exact: true }).click();
   step('after the build, the merchant stocks, shows its art, moves (unless motion is turned off) and can be customized');
   assert.deepEqual(errors, []);
 } catch (e) {

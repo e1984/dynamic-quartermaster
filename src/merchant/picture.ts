@@ -44,12 +44,18 @@ export async function preparePicture(file: Blob, slot: Slot): Promise<Picture> {
   const image = await createImageBitmap(file).catch(() => null);
   if (!image) throw new Error("That file isn't a picture this browser can open. Use PNG, JPEG, WebP or GIF.");
 
-  const moving = await animationType(file);
+  const moving = slot === 'token' ? null : await animationType(file); // Tokens stay still
   if (moving && file.size > MAX_ANIMATION) throw new Error('That animation is over 8 MB. Use fewer frames or a smaller size.');
   const notes: string[] = moving ? ['Animated.'] : [];
   const [sx, sy] = [width / image.width, height / image.height];
-  const scale = transparent ? Math.min(sx, sy) : Math.max(sx, sy);
-  if (Math.abs(sx / sy - 1) > 0.02) notes.push(transparent ? `Not ${width} × ${height}, so it has space around it.` : `Edges were cropped to fit ${width} × ${height}.`);
+  // A token without a see-through background is cut to a circle, so it has to fill the whole picture
+  const tiny = canvas(200, 200);
+  if (transparent) tiny.g.drawImage(image, 0, 0, 200, 200);
+  const isBox = transparent && clearShare(tiny.g, 200, 200) < 0.02;
+  const round = slot === 'token' && isBox;
+  const inside = transparent && !round;
+  const scale = inside ? Math.min(sx, sy) : Math.max(sx, sy);
+  if (Math.abs(sx / sy - 1) > 0.02) notes.push(inside ? `Not ${width} × ${height}, so it has space around it.` : `Edges were cropped to fit ${width} × ${height}.`);
   if (scale > (moving ? 2.5 : 1.25)) notes.push(`Smaller than ${width} × ${height}, so it may look soft.`);
 
   const [w, h] = [image.width * scale, image.height * scale];
@@ -58,12 +64,13 @@ export async function preparePicture(file: Blob, slot: Slot): Promise<Picture> {
     g.fillStyle = '#1e1915';
     g.fillRect(0, 0, width, height);
   }
-  g.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
-  if (transparent) {
-    const small = canvas(200, 200);
-    small.g.drawImage(image, 0, 0, 200, 200);
-    if (clearShare(small.g, 200, 200) < 0.02) notes.push(`No see-through background, so "${label}" will show as a box.`);
+  if (round) {
+    g.arc(width / 2, height / 2, width / 2 - 1, 0, Math.PI * 2);
+    g.clip();
+    notes.push('Cut to a circle.');
   }
+  g.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
+  if (isBox && !round) notes.push(`No see-through background, so "${label}" will show as a box.`);
   image.close();
   // A canvas would keep only the first frame, so the build fits these to size
   if (moving) return { url: await asDataUrl(new Blob([file], { type: moving })), notes };

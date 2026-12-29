@@ -3,6 +3,7 @@ import { notifyError, send } from '../obr/commands';
 import { LookModal } from './LookModal';
 import { PriceListSection } from './PriceListSection';
 import { placeStall } from '../obr/stall';
+import { openPlacing } from '../obr/token';
 import { useStore } from '../obr/useObrSync';
 import type { PresetId, ShopState } from '../types/quartermaster';
 
@@ -49,14 +50,17 @@ export function ShopControls() {
       <HaggleSlider value={shop.priceModifier} />
       <div className="flex gap-2">
         <button className="btn btn-plain flex-1" onClick={() => setStyling(true)}>Customize look</button>
-      <button
-        className="btn btn-plain flex-1"
-        disabled={placing}
-        onClick={() => run(setPlacing, () => placeStall(shop as ShopState & { preset: PresetId }))}
-      >
-        Place stall on map
-      </button>
+        <button
+          className="btn btn-plain flex-1"
+          disabled={placing}
+          onClick={() => run(setPlacing, () => placeStall(shop as ShopState & { preset: PresetId }))}
+        >
+          Place stall on map
+        </button>
       </div>
+      <p className="text-xs leading-relaxed text-pewter">
+        Drag the merchant’s picture onto the map for a token, or <button className="text-brass underline underline-offset-2" onClick={() => openPlacing(shop, shop.preset!)}>click to place one</button>.
+      </p>
       <PriceListSection />
       {styling && <LookModal preset={shop.preset!} onClose={() => setStyling(false)} />}
     </section>

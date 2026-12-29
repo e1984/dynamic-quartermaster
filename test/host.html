@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Stand-in Owlbear room</title>
-<style>body{margin:0;background:#333;display:flex;gap:12px}iframe.pop{width:420px;height:640px;border:0}iframe.bg{display:none}iframe.modal{position:fixed;inset:0;margin:auto;border:0;box-shadow:0 0 0 999px #000a}</style>
+<style>body{margin:0;background:#333;display:flex;gap:12px}iframe.pop{width:420px;height:640px;border:0}iframe.bg{display:none}iframe.modal{position:fixed;inset:0;margin:auto;border:0;box-shadow:0 0 0 999px #000a}iframe.full{width:100%;height:100%;box-shadow:none}</style>
 <script>
 // A minimal stand-in for Owlbear Rodeo: speaks the SDK's postMessage protocol for several clients at once.
 const EXT = new URLSearchParams(location.search).get('ext');
@@ -39,13 +39,17 @@ const api = {
   OBR_NOTIFICATION_SHOW: ({ message, variant }, f) => (room.toasts.push([f.client.name, variant, message]), { id: 'n' }),
   OBR_CONTEXT_MENU_CREATE: (d, f) => ((room.menus[f.client.name] = { ...d, frame: f }), {}),
   OBR_ACTION_OPEN: (_, f) => (room.opened.push(f.client.name), {}),
-  OBR_MODAL_OPEN: ({ id, url, width, height }, f) => {
+  OBR_MODAL_OPEN: ({ id, url, width, height, fullScreen }, f) => {
     const el = addFrame(Object.keys(clients).find((k) => clients[k] === f.client), 'modal', url);
-    el.width = width; el.height = height; el.dataset.id = id;
+    if (fullScreen) el.classList.add('full');
+    else { el.width = width; el.height = height; }
+    el.dataset.id = id;
     return {};
   },
   OBR_MODAL_CLOSE: ({ id }) => (document.querySelector(`iframe[data-id="${id}"]`)?.remove(), {}),
   OBR_SCENE_GRID_GET_DPI: () => ({ dpi: 150 }),
+  OBR_SCENE_GRID_SNAP_POSITION: ({ position: p }) => ({ position: { x: Math.floor(p.x / 150) * 150 + 75, y: Math.floor(p.y / 150) * 150 + 75 } }),
+  OBR_VIEWPORT_GET_SCALE: () => ({ scale: 1 }),
   OBR_SCENE_IS_READY: () => ({ ready: room.sceneReady }),
   OBR_SCENE_ITEMS_GET_ALL_ITEMS: () => ({ items: room.items }),
   // Like Owlbear, only a GM may hide or show things

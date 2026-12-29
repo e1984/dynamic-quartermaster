@@ -3,14 +3,18 @@
 @theme {
   --color-espresso: #1e1915;
   --color-walnut: #2b231d;
+  --color-oak: #352b24;
+  --color-line: #3b322a;
+  --color-line-strong: #52463c;
   --color-brass: #d4a24c;
+  --color-brass-light: #e2b566;
   --color-crimson: #a63a3a;
   --color-sage: #4d8b66;
   --color-sage-deep: #3d7354; /* sage, darkened so white badge text is readable */
   --color-sage-light: #7fbf99; /* text-size tints of sage and crimson */
   --color-crimson-light: #e58080;
   --color-cream: #f4efe6;
-  --color-pewter: #9e9386;
+  --color-pewter: #a89d90;
   --font-display: 'Cinzel', serif;
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
@@ -27,7 +31,7 @@
 
 @layer components {
   .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors; }
-  .btn-brass { @apply bg-brass text-espresso hover:not-disabled:bg-[#e2b566]; }
+  .btn-brass { @apply bg-brass text-espresso hover:not-disabled:bg-brass-light; }
   .btn-plain { @apply border border-cream/15 text-cream hover:not-disabled:bg-cream/10; }
   .btn-icon { @apply inline-flex size-8 items-center justify-center rounded-md text-pewter transition-colors hover:not-disabled:bg-cream/10 hover:not-disabled:text-cream; }
   .field { @apply rounded-md border border-cream/15 bg-walnut px-2.5 py-1.5 text-[13px] text-cream placeholder:text-pewter; }
@@ -37,7 +41,3 @@
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
-
-/* "Add a merchant" page: see-through artwork, and a stand-in battle map */
-.checker { background: repeating-conic-gradient(#3a3029 0% 25%, #2b231d 0% 50%) 0 0 / 16px 16px; }
-.map-grid { background: linear-gradient(#0002 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, #0002 1px, transparent 1px) 0 0 / 40px 40px, #7d8a63; }

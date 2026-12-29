@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { unzipSync } from 'fflate';
 import sharp from 'sharp';
 import { makeMoving } from './moving';
+import { fitToken } from './tokens';
 
 const SHOPS = 'blacksmith|apothecary|general-store|stables|arcane';
 /** What a picture can be called. Folders inside the zip don't matter. */
@@ -10,6 +11,7 @@ const KINDS: { name: RegExp; dir: string; size: (n: string) => [number, number];
   { name: new RegExp(`^portrait-(${SHOPS})(-[a-z])?$`), dir: 'portrait', size: () => [1024, 1024], transparent: false },
   { name: new RegExp(`^stall-front-(${SHOPS}|closed)(-[a-z])?$`), dir: 'stall-front', size: () => [1600, 900], transparent: false },
   { name: new RegExp(`^stall-map-(${SHOPS})(-[a-z])?$`), dir: 'stall-map', size: (n) => (n.startsWith('stall-map-stables') ? [1200, 900] : [900, 600]), transparent: true },
+  { name: new RegExp(`^token-(${SHOPS})(-[a-z])?$`), dir: 'token', size: () => [400, 400], transparent: true },
   { name: /^item-card(-[a-z])?$/, dir: 'card', size: () => [750, 1050], transparent: true },
 ];
 const MAX_PICTURE = 30_000_000;
@@ -51,12 +53,12 @@ export async function importZips(root: string): Promise<{ files: Map<string, Buf
       try {
         const [width, height] = kind.size(name);
         const source = sharp(data, { limitInputPixels: 50_000_000 });
-        if (kind.transparent && (await source.stats()).isOpaque) {
+        if (kind.transparent && kind.dir !== 'token' && (await source.stats()).isOpaque) {
           notes.push(`${zip}: ${file} needs a see-through background`);
           continue;
         }
         const fitted = source.resize({ width, height, fit: kind.transparent ? 'contain' : 'cover', background: { r: 0, g: 0, b: 0, alpha: 0 } });
-        const full = await (kind.transparent ? fitted : fitted.flatten({ background: '#1E1915' })).webp({ quality: 84, alphaQuality: 95 }).toBuffer();
+        const full = kind.dir === 'token' ? await fitToken(data) : await (kind.transparent ? fitted : fitted.flatten({ background: '#1E1915' })).webp({ quality: 84, alphaQuality: 95 }).toBuffer();
         files.set(`${kind.dir}/${name}.webp`, full);
         files.set(`thumb/${kind.dir}/${name}.webp`, await sharp(full).resize({ width: 240 }).webp({ quality: 78 }).toBuffer());
         for (const type of ['webp', 'gif']) files.delete(`moving/${kind.dir}/${name}.${type}`);

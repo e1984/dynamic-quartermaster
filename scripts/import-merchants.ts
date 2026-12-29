@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, resolve } from 'node:path';
 import sharp from 'sharp';
 import { makeMoving } from './moving';
+import { fitToken } from './tokens';
 import { isCatalogFile } from '../src/catalog';
 import { checkPackage, DATA_URL, SLOT_IDS, SLOTS, versionName, type PublishedMerchant } from '../src/merchantPackage';
 
@@ -15,7 +16,7 @@ export async function importMerchants(root: string): Promise<PublishedMerchant[]
   const dirs = SLOT_IDS.flatMap((s) => [dirname(SLOTS[s].path), `thumb/${dirname(SLOTS[s].path)}`, `moving/${dirname(SLOTS[s].path)}`]).map((d) => resolve(assets, d));
   for (const dir of dirs) {
     mkdirSync(dir, { recursive: true });
-    for (const f of readdirSync(dir)) if (/^(stall-front|portrait|stall-map)-m-/.test(f)) rmSync(resolve(dir, f), { force: true });
+    for (const f of readdirSync(dir)) if (/^(stall-front|portrait|stall-map|token)-m-/.test(f)) rmSync(resolve(dir, f), { force: true });
   }
 
   const warn = (why: string) => console.warn(process.env.GITHUB_ACTIONS ? `::warning::${why}` : why);
@@ -33,8 +34,9 @@ export async function importMerchants(root: string): Promise<PublishedMerchant[]
             .resize({ width, height, fit: transparent ? 'contain' : 'cover', background: { r: 0, g: 0, b: 0, alpha: 0 } });
           const solid = transparent ? image : image.flatten({ background: '#1E1915' });
           const name = `${path}${versionName(m.id, i)}.webp`;
-          const full = await solid.webp({ quality: 86, alphaQuality: 95 }).toBuffer();
+          const full = slot === 'token' ? await fitToken(data) : await solid.webp({ quality: 86, alphaQuality: 95 }).toBuffer();
           files.push([name, full], [`thumb/${name}`, await sharp(full).resize({ width: 240 }).webp({ quality: 78 }).toBuffer()]);
+          if (slot === 'token') continue; // Tokens stay still
           try {
             const moving = await makeMoving(data, dirname(path), `${path.split('/')[1]}${versionName(m.id, i)}`, [width, height], transparent);
             if (moving) files.push(moving);

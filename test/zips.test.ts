@@ -29,6 +29,7 @@ it('zips in the art folder become pictures the shop can offer; the rest is skipp
     'portrait-arcane-i.gif': await animation(300, 200),
     'portrait-arcane-i.png': await picture(1024, 1024),
     'stall-map-stables-i.gif': await animation(600, 450, 0),
+    'token-arcane.png': await picture(200, 200),
     'item-card-h.gif': await animation(75, 105, 0),
     'stall-map-arcane-h.png': await picture(900, 600),
     'portrait-wizard.png': await picture(10, 10),
@@ -44,6 +45,7 @@ it('zips in the art folder become pictures the shop can offer; the rest is skipp
   expect(await sharp(files.get(moving[1])).metadata()).toMatchObject({ format: 'gif', width: 600, height: 450, pages: 3, hasAlpha: true });
   expect((await sharp(files.get('portrait/portrait-arcane-i.webp')).metadata()).pages ?? 1).toBe(1);
   expect(files.has('card/item-card-h.webp')).toBe(true);
+  expect((await sharp(files.get('token/token-arcane.webp')).stats()).isOpaque).toBe(false);
   expect([...files.keys()].filter((f) => /-h\.webp/.test(f) && !/item-card/.test(f)).sort()).toEqual(['portrait/portrait-arcane-h.webp', 'stall-map/stall-map-stables-h.webp', 'thumb/portrait/portrait-arcane-h.webp', 'thumb/stall-map/stall-map-stables-h.webp']);
   expect(await sharp(files.get('portrait/portrait-arcane-h.webp')).metadata()).toMatchObject({ width: 1024, height: 1024 });
   expect(notes).toHaveLength(5);

@@ -18,6 +18,7 @@ export async function makeMoving(data: Uint8Array, dir: string, name: string, [w
   const { pages = 1, width: w = 0, pageHeight, height: h = 0 } = await sharp(data).metadata();
   if (pages < 2) return null;
   if (dir === 'card') throw new Error('item cards stay still');
+  if (dir === 'token') throw new Error('tokens stay still');
   if (w * (pageHeight ?? h) * pages > MAX_PIXELS) throw new Error('it has too many frames for its size');
 
   const map = dir === 'stall-map';
